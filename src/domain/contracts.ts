@@ -15,6 +15,7 @@ const findingSchema: z.ZodType<Finding> = z.object({
   id: z.string(),
   assetId: z.string(),
   vulnKey: z.string(),
+  location: z.string(),
   severity: criticalitySchema,
   cvss: z.number(),
   evidenceHash: z.string(),

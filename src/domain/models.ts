@@ -11,6 +11,7 @@ export type Finding = {
   id: string;
   assetId: string;
   vulnKey: string;
+  location: string;
   severity: Criticality;
   cvss: number;
   evidenceHash: string;
