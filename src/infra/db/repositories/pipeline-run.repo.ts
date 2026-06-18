@@ -16,6 +16,8 @@ export function makePipelineRunRepo(db: Queryable) {
       const sql = `
         insert into pipeline_runs (id, tenant_id, scope_hash, schedule_window, status)
         values ($1, $2, $3, $4, 'queued')
+        on conflict (tenant_id, scope_hash, schedule_window)
+        do update set updated_at = pipeline_runs.updated_at
         returning id, status
       `;
       const result = await db.query(sql, [id, input.tenantId, input.scopeHash, input.scheduleWindow]);

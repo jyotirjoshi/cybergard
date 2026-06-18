@@ -34,6 +34,7 @@ create table if not exists findings_normalized (
   vuln_key text not null,
   severity text not null,
   cvss numeric not null,
+  location text not null,
   fingerprint text not null unique,
   evidence_hash text not null
 );
