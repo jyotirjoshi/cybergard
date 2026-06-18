@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makePipelineRunRepo } from "../../../src/infra/db/repositories/pipeline-run.repo";
 import { makeFindingRepo } from "../../../src/infra/db/repositories/finding.repo";
+import { getNextStage } from "../../../src/infra/queue/orchestrator";
 
 describe("pipeline run repository", () => {
   it("creates a run with queued status", async () => {
@@ -66,5 +67,12 @@ describe("finding repository", () => {
     expect(capturedParams[5]).toBe("pkg:npm/acme/lib@1.0.0");
     expect(capturedParams[6]).toBe("asset-1CVE-2026-0001pkg:npm/acme/lib@1.0.0sha256:abc123");
     expect(capturedParams[6]).not.toBe("opaque-caller-fingerprint");
+  });
+});
+
+describe("orchestrator stage order", () => {
+  it("walks through ordered stages", () => {
+    expect(getNextStage("discover")).toBe("recon");
+    expect(getNextStage("learn")).toBeNull();
   });
 });
