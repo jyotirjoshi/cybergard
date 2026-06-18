@@ -13,12 +13,12 @@ const assetSchema: z.ZodType<Asset> = z.object({
 
 const findingSchema: z.ZodType<Finding> = z.object({
   id: z.string(),
-  assetId: z.string(),
-  vulnKey: z.string(),
+  asset_id: z.string(),
+  vuln_key: z.string(),
   location: z.string(),
   severity: criticalitySchema,
   cvss: z.number(),
-  evidenceHash: z.string(),
+  evidence_hash: z.string(),
 });
 
 const stageOutputSchemas = {
@@ -78,7 +78,7 @@ const stageOutputSchemas = {
 } as const satisfies Record<StageName, z.ZodTypeAny>;
 
 export type StageInputMap = {
-  [K in StageName]: unknown;
+  [K in keyof typeof stageOutputSchemas]: z.input<(typeof stageOutputSchemas)[K]>;
 };
 
 export type StageOutputMap = {

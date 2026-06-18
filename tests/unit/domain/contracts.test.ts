@@ -19,14 +19,33 @@ describe("stage output contracts", () => {
         normalized_findings: [
           {
             id: "finding-1",
-            assetId: "asset-1",
-            vulnKey: "CVE-2026-0001",
+            asset_id: "asset-1",
+            vuln_key: "CVE-2026-0001",
             severity: "high",
             cvss: 8.1,
-            evidenceHash: "hash-1",
+            evidence_hash: "hash-1",
           },
         ],
         dedupe_stats: { input: 1, output: 1 },
+      }),
+    ).toThrow();
+  });
+
+  it("rejects enriched findings without location", () => {
+    expect(() =>
+      parseStageOutput("enrich", {
+        enriched_findings: [
+          {
+            id: "finding-1",
+            asset_id: "asset-1",
+            vuln_key: "CVE-2026-0001",
+            severity: "high",
+            cvss: 8.1,
+            evidence_hash: "hash-1",
+          },
+        ],
+        exploit_refs: [],
+        patch_refs: [],
       }),
     ).toThrow();
   });

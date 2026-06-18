@@ -9,10 +9,10 @@ export type Asset = {
 
 export type Finding = {
   id: string;
-  assetId: string;
-  vulnKey: string;
+  asset_id: string;
+  vuln_key: string;
   location: string;
   severity: Criticality;
   cvss: number;
-  evidenceHash: string;
+  evidence_hash: string;
 };
