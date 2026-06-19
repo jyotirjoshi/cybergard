@@ -7,9 +7,12 @@ import { makeSlackAdapter } from "../plugins/alert/slack.adapter.js";
 import { makePagerDutyAdapter } from "../plugins/alert/pagerduty.adapter.js";
 import { makeEmailAdapter } from "../plugins/alert/email.adapter.js";
 import { makeCertInAdapter } from "../plugins/comply/certin.adapter.js";
+import { makeAmassAdapter } from "../plugins/discover/amass.adapter.js";
+import { makeDnsreconAdapter } from "../plugins/discover/dnsrecon.adapter.js";
 import { makeNmapAdapter } from "../plugins/discover/nmap.adapter.js";
 import { makeShodanAdapter } from "../plugins/discover/shodan.adapter.js";
 import { makeSubfinderAdapter } from "../plugins/discover/subfinder.adapter.js";
+import { makeTheHarvesterAdapter } from "../plugins/discover/theharvester.adapter.js";
 import { makeTrainingBatchAdapter } from "../plugins/learn/training-batch.adapter.js";
 import { makeAbuseIpDbAdapter } from "../plugins/recon/abuseipdb.adapter.js";
 import { makeOtxAdapter } from "../plugins/recon/otx.adapter.js";
@@ -463,6 +466,10 @@ export function makeStageRuntime(env: AppEnv): StageRuntime {
   const runStates = new Map<string, PipelineRunState>();
   const discoverExistingAssetIds = new Set<string>();
   const nmapAdapter = env.enableDiscoverNmap ? makeNmapAdapter() : null;
+  const subfinderAdapter = env.enableDiscoverSubfinder ? makeSubfinderAdapter() : null;
+  const amassAdapter = env.enableDiscoverAmass ? makeAmassAdapter() : null;
+  const dnsreconAdapter = env.enableDiscoverDnsrecon ? makeDnsreconAdapter() : null;
+  const harvesterAdapter = env.enableDiscoverTheharvester ? makeTheHarvesterAdapter() : null;
 
   const discoverService = makeDiscoverService({
     nmap: nmapAdapter
@@ -476,7 +483,10 @@ export function makeStageRuntime(env: AppEnv): StageRuntime {
             })),
         }
       : { scan: async () => [] },
-    subfinder: env.enableDiscoverSubfinder ? makeSubfinderAdapter() : { find: async () => [] },
+    subfinder: subfinderAdapter ?? { find: async () => [] },
+    amass: amassAdapter ?? undefined,
+    dnsrecon: dnsreconAdapter ?? undefined,
+    theharvester: harvesterAdapter ?? undefined,
     shodan: env.shodanApiKey ? makeShodanAdapter(env.shodanApiKey) : { lookup: async () => [] },
     existingAssetIds: discoverExistingAssetIds,
   });

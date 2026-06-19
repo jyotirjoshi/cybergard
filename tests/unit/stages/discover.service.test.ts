@@ -19,4 +19,30 @@ describe("discover service", () => {
     expect(out.assets.length).toBeGreaterThan(0);
     expect(out.new_assets.length).toBeGreaterThan(0);
   });
+
+  it("deduplicates domains from subfinder/amass/dnsrecon/theharvester", async () => {
+    const service = makeDiscoverService({
+      nmap: { scan: async () => [] },
+      subfinder: { find: async () => ["api.example.com", "dev.example.com"] },
+      amass: { find: async () => ["dev.example.com", "staging.example.com"] },
+      dnsrecon: { find: async () => ["staging.example.com", "mail.example.com"] },
+      theharvester: { find: async () => ["mail.example.com", "api.example.com"] },
+      shodan: { lookup: async () => [] },
+      existingAssetIds: new Set<string>(),
+    } as any);
+
+    const out = await service.runDiscoverStage({
+      tenantId: "tenant-a",
+      targets: [],
+      domains: ["example.com"],
+    });
+
+    const domainValues = out.assets.filter((asset) => asset.kind === "domain").map((asset) => asset.value).sort();
+    expect(domainValues).toEqual([
+      "api.example.com",
+      "dev.example.com",
+      "mail.example.com",
+      "staging.example.com",
+    ]);
+  });
 });

@@ -24,6 +24,15 @@ type DiscoverDeps = {
   subfinder: {
     find: (domains: string[]) => Promise<string[]>;
   };
+  amass?: {
+    find: (domains: string[]) => Promise<string[]>;
+  };
+  dnsrecon?: {
+    find: (domains: string[]) => Promise<string[]>;
+  };
+  theharvester?: {
+    find: (domains: string[]) => Promise<string[]>;
+  };
   shodan: {
     lookup: (ip: string) => Promise<ShodanObservation[]>;
   };
@@ -39,10 +48,21 @@ export function makeDiscoverService(deps: DiscoverDeps) {
   return {
     async runDiscoverStage(input: DiscoverInput): Promise<DiscoverOutput> {
       const ipAssets = await deps.nmap.scan(input.targets);
-      const subdomains = await deps.subfinder.find(input.domains);
+      const [subfinderDomains, amassDomains, dnsreconDomains, harvesterDomains] = await Promise.all([
+        deps.subfinder.find(input.domains),
+        deps.amass?.find(input.domains) ?? Promise.resolve([]),
+        deps.dnsrecon?.find(input.domains) ?? Promise.resolve([]),
+        deps.theharvester?.find(input.domains) ?? Promise.resolve([]),
+      ]);
       const shodanData = await Promise.all(input.targets.map((ip) => deps.shodan.lookup(ip)));
+      const discoveredDomains = new Set([
+        ...subfinderDomains,
+        ...amassDomains,
+        ...dnsreconDomains,
+        ...harvesterDomains,
+      ]);
 
-      const domainAssets: Asset[] = subdomains.map((value, index) => ({
+      const domainAssets: Asset[] = [...discoveredDomains].map((value, index) => ({
         id: makeDomainAssetId(value, index),
         kind: "domain",
         value,

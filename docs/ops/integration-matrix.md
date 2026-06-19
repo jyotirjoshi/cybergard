@@ -4,6 +4,9 @@
 | --- | --- | --- | --- |
 | discover | nmap | cli | real |
 | discover | subfinder | cli | real |
+| discover | amass | cli | real (feature-flagged) |
+| discover | dnsrecon | cli | real (feature-flagged) |
+| discover | theHarvester | cli | real (feature-flagged) |
 | discover | shodan | api | real |
 | recon | otx | api | real |
 | recon | abuseipdb | api | real |

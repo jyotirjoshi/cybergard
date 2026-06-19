@@ -20,7 +20,7 @@
 
 - Adapter wiring is environment-driven via `src/runtime/stage-handlers.ts`.
 - The orchestrator worker now consumes `pipeline.run` jobs and executes all 11 stages in-order.
-- Set integration keys/URLs in `.env` and enable scanner/recon flags to switch from fallback stubs to live adapters.
+- Set integration keys/URLs in `.env` and enable scanner/recon flags to switch from fallback stubs to live adapters (`ENABLE_DISCOVER_*`, `ENABLE_RECON_*`, `ENABLE_SCAN_*`).
 
 ## Persistence Model
 

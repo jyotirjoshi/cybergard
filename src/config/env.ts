@@ -82,6 +82,9 @@ const schema = z.object({
 
   ENABLE_DISCOVER_NMAP: booleanFlag,
   ENABLE_DISCOVER_SUBFINDER: booleanFlag,
+  ENABLE_DISCOVER_AMASS: booleanFlag,
+  ENABLE_DISCOVER_DNSRECON: booleanFlag,
+  ENABLE_DISCOVER_THEHARVESTER: booleanFlag,
   ENABLE_RECON_URLHAUS: booleanFlag,
   ENABLE_SCAN_ZAP: booleanFlag,
   ENABLE_SCAN_NUCLEI: booleanFlag,
@@ -159,6 +162,9 @@ export type AppEnv = {
 
   enableDiscoverNmap: boolean;
   enableDiscoverSubfinder: boolean;
+  enableDiscoverAmass: boolean;
+  enableDiscoverDnsrecon: boolean;
+  enableDiscoverTheharvester: boolean;
   enableReconUrlhaus: boolean;
   enableScanZap: boolean;
   enableScanNuclei: boolean;
@@ -239,6 +245,9 @@ export function loadEnv(raw: NodeJS.ProcessEnv): AppEnv {
 
     enableDiscoverNmap: parsed.ENABLE_DISCOVER_NMAP,
     enableDiscoverSubfinder: parsed.ENABLE_DISCOVER_SUBFINDER,
+    enableDiscoverAmass: parsed.ENABLE_DISCOVER_AMASS,
+    enableDiscoverDnsrecon: parsed.ENABLE_DISCOVER_DNSRECON,
+    enableDiscoverTheharvester: parsed.ENABLE_DISCOVER_THEHARVESTER,
     enableReconUrlhaus: parsed.ENABLE_RECON_URLHAUS,
     enableScanZap: parsed.ENABLE_SCAN_ZAP,
     enableScanNuclei: parsed.ENABLE_SCAN_NUCLEI,

@@ -39,6 +39,9 @@ describe("loadEnv", () => {
     expect(env.consentIntrusiveScan).toBe(false);
     expect(env.enableDiscoverNmap).toBe(false);
     expect(env.enableDiscoverSubfinder).toBe(false);
+    expect(env.enableDiscoverAmass).toBe(false);
+    expect(env.enableDiscoverDnsrecon).toBe(false);
+    expect(env.enableDiscoverTheharvester).toBe(false);
     expect(env.enableReconUrlhaus).toBe(false);
     expect(env.enableScanZap).toBe(false);
     expect(env.enableScanNuclei).toBe(false);
@@ -55,6 +58,9 @@ describe("loadEnv", () => {
       CONSENT_INTRUSIVE_SCAN: "on",
       ENABLE_DISCOVER_NMAP: "1",
       ENABLE_DISCOVER_SUBFINDER: "true",
+      ENABLE_DISCOVER_AMASS: "on",
+      ENABLE_DISCOVER_DNSRECON: "yes",
+      ENABLE_DISCOVER_THEHARVESTER: "false",
       ENABLE_RECON_URLHAUS: "no",
       ENABLE_SCAN_ZAP: "off",
       ENABLE_SCAN_NUCLEI: "false",
@@ -68,6 +74,9 @@ describe("loadEnv", () => {
     expect(env.consentIntrusiveScan).toBe(true);
     expect(env.enableDiscoverNmap).toBe(true);
     expect(env.enableDiscoverSubfinder).toBe(true);
+    expect(env.enableDiscoverAmass).toBe(true);
+    expect(env.enableDiscoverDnsrecon).toBe(true);
+    expect(env.enableDiscoverTheharvester).toBe(false);
     expect(env.enableReconUrlhaus).toBe(false);
     expect(env.enableScanZap).toBe(false);
     expect(env.enableScanNuclei).toBe(false);
