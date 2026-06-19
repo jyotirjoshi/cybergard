@@ -182,3 +182,24 @@ export async function runOrchestratorWithStatus(
 
   return status;
 }
+
+export function shouldRetryStage(stage: StageName, attempt: number): boolean {
+  const maxAttempts = stage === "ticket" || stage === "alert" ? 5 : 3;
+  return attempt < maxAttempts;
+}
+
+export function classifyFailure(stage: StageName): string {
+  if (stage === "discover" || stage === "recon" || stage === "scan") {
+    return "degraded_manual_review";
+  }
+
+  if (stage === "ticket" || stage === "alert") {
+    return "escalate_and_retry";
+  }
+
+  if (stage === "respond") {
+    return "incident_mandatory";
+  }
+
+  return "stage_failed";
+}
