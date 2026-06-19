@@ -122,7 +122,11 @@ export async function runOrchestrator(ctx: OrchestratorContext, runId: string): 
         const escalationEvent: EscalationEvent = { runId, stage: stage as EscalationStage, error };
         status.escalatedStages.push(escalationEvent.stage);
         status.escalationEvents.push(escalationEvent);
-        await ctx.onEscalation?.(escalationEvent);
+        try {
+          await ctx.onEscalation?.(escalationEvent);
+        } catch {
+          // Hook failures must not block retry of escalated stages.
+        }
         try {
           await ctx.runStage(runId, stage);
         } catch {

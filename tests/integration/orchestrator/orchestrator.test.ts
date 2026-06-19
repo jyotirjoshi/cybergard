@@ -294,6 +294,29 @@ describe("orchestrator failure policy", () => {
     expect(result.escalationEvents[1]?.error).toBeInstanceOf(Error);
   });
 
+  it("continues to retry escalated stage when escalation hook throws", async () => {
+    let ticketAttempts = 0;
+
+    const result = await runOrchestrator(
+      {
+        runStage: async (_runId, stage) => {
+          if (stage === "ticket") {
+            ticketAttempts += 1;
+            if (ticketAttempts === 1) throw new Error("ticket failed");
+          }
+          return {} as any;
+        },
+        onEscalation: () => {
+          throw new Error("escalation hook failed");
+        },
+      },
+      "run-6",
+    );
+
+    expect(ticketAttempts).toBe(2);
+    expect(result.escalatedStages).toContain("ticket");
+  });
+
   it("triggers incident hook when respond fails", async () => {
     const incidents: string[] = [];
 
