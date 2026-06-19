@@ -2,7 +2,7 @@ import { loadEnv } from "../config/env.js";
 import { makeQueues } from "../infra/queue/queues.js";
 
 type RepeatableQueue = {
-  add: (name: string, data: unknown, options?: unknown) => Promise<unknown>;
+  add: (name: string, data: unknown, options?: any) => Promise<unknown>;
 };
 
 export async function registerSchedules(queue: RepeatableQueue): Promise<void> {

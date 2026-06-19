@@ -1,5 +1,4 @@
 import { Queue } from "bullmq";
-import Redis from "ioredis";
 
 export const PIPELINE_QUEUE = "pipeline-orchestrator";
 export const STAGE_QUEUE = "pipeline-stage";
@@ -8,11 +7,34 @@ export const PIPELINE_RUN_JOB_NAME = "pipeline.run";
 
 export type PipelineQueue = Pick<Queue, "add">;
 
+function buildQueueConnection(redisUrl: string): Record<string, unknown> {
+  const parsed = new URL(redisUrl);
+  const connection: Record<string, unknown> = {
+    host: parsed.hostname,
+    port: parsed.port ? Number(parsed.port) : 6379,
+    db: parsed.pathname && parsed.pathname !== "/" ? Number(parsed.pathname.slice(1)) : 0,
+  };
+
+  if (parsed.username) {
+    connection.username = decodeURIComponent(parsed.username);
+  }
+
+  if (parsed.password) {
+    connection.password = decodeURIComponent(parsed.password);
+  }
+
+  if (parsed.protocol === "rediss:") {
+    connection.tls = {};
+  }
+
+  return connection;
+}
+
 export function makeQueues(redisUrl: string) {
-  const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
+  const connection = buildQueueConnection(redisUrl);
   return {
-    pipelineQueue: new Queue(PIPELINE_QUEUE, { connection }),
-    stageQueue: new Queue(STAGE_QUEUE, { connection }),
-    dlqQueue: new Queue(DLQ_QUEUE, { connection }),
+    pipelineQueue: new Queue(PIPELINE_QUEUE, { connection: connection as any }),
+    stageQueue: new Queue(STAGE_QUEUE, { connection: connection as any }),
+    dlqQueue: new Queue(DLQ_QUEUE, { connection: connection as any }),
   };
 }

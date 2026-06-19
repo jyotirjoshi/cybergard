@@ -36,18 +36,19 @@ type PrioritizeInput = {
 export function makePrioritizeService() {
   return {
     async runPrioritizeStage(input: PrioritizeInput) {
-      const priorityQueue = input.enriched_findings.map((finding) => {
-        const priority = computePriority(
-          Number(finding.cvss ?? 0),
-          Boolean(finding.exploitAvailable),
-          (finding.assetCriticality as Criticality | undefined) ?? "medium",
-        );
+      const priorityQueue: Array<Record<string, unknown> & { priority: Priority }> =
+        input.enriched_findings.map((finding) => {
+          const priority = computePriority(
+            Number(finding.cvss ?? 0),
+            Boolean(finding.exploitAvailable),
+            (finding.assetCriticality as Criticality | undefined) ?? "medium",
+          );
 
-        return {
-          ...finding,
-          priority,
-        };
-      });
+          return {
+            ...finding,
+            priority,
+          };
+        });
 
       const p1p2 = priorityQueue.filter((item) => item.priority === "P1" || item.priority === "P2");
 
@@ -55,7 +56,7 @@ export function makePrioritizeService() {
         priority_queue: priorityQueue,
         p1_p2_count: p1p2.length,
         scoring_trace: priorityQueue.map((item) => ({
-          findingId: item.id ?? null,
+          findingId: item["id"] ?? null,
           priority: item.priority,
         })),
       };
