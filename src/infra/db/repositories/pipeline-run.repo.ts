@@ -64,5 +64,16 @@ export function makePipelineRunRepo(db: Queryable) {
       const result = await db.query(sql, [runId, status]);
       return result.rows[0] ?? null;
     },
+
+    async getPipelineRun(runId: string): Promise<QueryResultRow | null> {
+      const sql = `
+        select id, status
+        from pipeline_runs
+        where id = $1
+        limit 1
+      `;
+      const result = await db.query(sql, [runId]);
+      return result.rows[0] ?? null;
+    },
   };
 }

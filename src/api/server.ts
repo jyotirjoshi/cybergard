@@ -1,4 +1,10 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadEnv, type AppEnv } from "../config/env.js";
+import { makePgPool } from "../infra/db/client.js";
+import { makePipelineRunRepo } from "../infra/db/repositories/pipeline-run.repo.js";
+import { enqueuePipelineRun } from "../infra/queue/orchestrator.js";
 import { registerHealthRoute } from "./routes/health.route.js";
 import { registerRunsRoute } from "./routes/runs.route.js";
 import { registerWebhooksRoute } from "./routes/webhooks.route.js";
@@ -16,4 +22,62 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
   await registerWebhooksRoute(app);
 
   return app;
+}
+
+type EnqueueFn = (input: { tenantId: string; scopeHash: string; scheduleWindow: string }) => Promise<{ runId: string }>;
+
+type PipelineRunRepoLike = {
+  upsertPipelineRun: (input: {
+    runId: string;
+    tenantId: string;
+    scopeHash: string;
+    scheduleWindow: string;
+    status: string;
+  }) => Promise<{ id: string; status: string } | undefined>;
+  getPipelineRun: (runId: string) => Promise<{ id: string; status: string } | null>;
+};
+
+export function makeApiDeps(repo: PipelineRunRepoLike, enqueueFn: EnqueueFn = enqueuePipelineRun): ApiDeps {
+  return {
+    enqueue: async (input) => {
+      const queued = await enqueueFn(input);
+
+      await repo.upsertPipelineRun({
+        runId: queued.runId,
+        tenantId: input.tenantId,
+        scopeHash: input.scopeHash,
+        scheduleWindow: input.scheduleWindow,
+        status: "queued",
+      });
+
+      return queued;
+    },
+
+    getRun: (runId) => repo.getPipelineRun(runId),
+  };
+}
+
+export function makeRuntimeApiDeps(env: AppEnv): ApiDeps {
+  const pool = makePgPool(env);
+  const repo = makePipelineRunRepo(pool as any);
+  return makeApiDeps(repo);
+}
+
+async function main() {
+  const env = loadEnv(process.env);
+  const app = await buildServer(makeRuntimeApiDeps(env));
+  const host = process.env.API_HOST ?? "0.0.0.0";
+  const port = Number(process.env.API_PORT ?? 3000);
+  await app.listen({ host, port });
+  console.log(`api-server listening on ${host}:${port}`);
+}
+
+const isDirectRun =
+  typeof process.argv[1] === "string" && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+
+if (isDirectRun) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
 }
