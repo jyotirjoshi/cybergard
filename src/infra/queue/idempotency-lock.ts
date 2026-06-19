@@ -6,8 +6,12 @@ export type PipelineRunIdentity = {
   scheduleWindow: string;
 };
 
+export function buildRunIdempotencyKey(identity: PipelineRunIdentity): string {
+  return `${identity.tenantId}+${identity.scopeHash}+${identity.scheduleWindow}`;
+}
+
 export function makePipelineRunIdempotencyKey(identity: PipelineRunIdentity): string {
-  return `${identity.tenantId}:${identity.scopeHash}:${identity.scheduleWindow}`;
+  return buildRunIdempotencyKey(identity);
 }
 
 export function makeIdempotencyLock(redisUrl: string) {

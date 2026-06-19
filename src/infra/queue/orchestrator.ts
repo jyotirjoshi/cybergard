@@ -1,7 +1,7 @@
 import type { StageOutputMap } from "../../domain/contracts.js";
 import type { StageName } from "../../domain/stages.js";
 import { createHash } from "node:crypto";
-import { makePipelineRunIdempotencyKey, type PipelineRunIdentity } from "./idempotency-lock.js";
+import { buildRunIdempotencyKey, type PipelineRunIdentity } from "./idempotency-lock.js";
 import { PIPELINE_RUN_JOB_NAME, type PipelineQueue } from "./queues.js";
 
 const ORDER: StageName[] = [
@@ -57,7 +57,7 @@ const DEGRADE_STAGES = new Set<StageName>(["discover", "recon", "scan"]);
 const ESCALATION_RETRY_STAGES = new Set<StageName>(["ticket", "alert"]);
 
 function makeDeterministicRunId(identity: PipelineRunIdentity): string {
-  const idempotencyKey = makePipelineRunIdempotencyKey(identity);
+  const idempotencyKey = buildRunIdempotencyKey(identity);
   const digest = createHash("sha256").update(idempotencyKey).digest("hex");
   return `run_${digest.slice(0, 24)}`;
 }
@@ -114,10 +114,7 @@ export async function runOrchestrator(ctx: OrchestratorContext, runId: string): 
         await ctx.runStage(runId, stage);
       } catch (error) {
         status.incidentStages.push(stage);
-        if (!ctx.onIncident) {
-          throw new Error("respond failure requires incident hook");
-        }
-        await ctx.onIncident({ runId, stage, error });
+        await ctx.onIncident?.({ runId, stage, error });
       }
       continue;
     }

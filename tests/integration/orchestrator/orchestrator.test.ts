@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makePipelineRunRepo } from "../../../src/infra/db/repositories/pipeline-run.repo";
 import { makeFindingRepo } from "../../../src/infra/db/repositories/finding.repo";
+import { buildRunIdempotencyKey } from "../../../src/infra/queue/idempotency-lock";
 import { enqueuePipelineRun, getNextStage, runOrchestrator } from "../../../src/infra/queue/orchestrator";
 
 describe("pipeline run repository", () => {
@@ -78,6 +79,16 @@ describe("orchestrator stage order", () => {
 });
 
 describe("enqueue pipeline run", () => {
+  it("builds idempotency key as tenant+scope+window with literal plus delimiters", () => {
+    const key = buildRunIdempotencyKey({
+      tenantId: "tenant-a",
+      scopeHash: "scope-a",
+      scheduleWindow: "2026-06-18T00:00:00Z",
+    });
+
+    expect(key).toBe("tenant-a+scope-a+2026-06-18T00:00:00Z");
+  });
+
   it("derives deterministic run ids and enqueues via provided queue", async () => {
     const calls: Array<{ name: string; payload: unknown; options: unknown }> = [];
     const pipelineQueue = {
@@ -194,6 +205,20 @@ describe("orchestrator failure policy", () => {
     );
 
     expect(incidents).toEqual(["respond"]);
+    expect(result.incidentStages).toEqual(["respond"]);
+  });
+
+  it("records incident stage when respond fails even without incident hook", async () => {
+    const result = await runOrchestrator(
+      {
+        runStage: async (_runId, stage) => {
+          if (stage === "respond") throw new Error("respond failed");
+          return {} as any;
+        },
+      },
+      "run-5",
+    );
+
     expect(result.incidentStages).toEqual(["respond"]);
   });
 });
