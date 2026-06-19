@@ -21,6 +21,12 @@
 - The orchestrator worker now consumes `pipeline.run` jobs and executes all 11 stages in-order.
 - Set integration keys/URLs in `.env` and enable scanner/recon flags to switch from fallback stubs to live adapters.
 
+## Persistence Model
+
+- Worker execution now persists run status, per-stage lifecycle, and stage outputs into Postgres.
+- Discover assets and normalized scan findings are persisted to `assets` and `findings_normalized`.
+- Respond/Report/Comply/Learn stage artifacts are persisted to dedicated record tables, with chained audit events.
+
 ## Runtime Roles
 
 - Control API: `src/api/server.ts`
