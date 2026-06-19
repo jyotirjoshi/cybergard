@@ -15,9 +15,9 @@
 | scan | semgrep | cli | real |
 | enrich | cve enricher | service | real |
 | prioritize | risk engine | service | real |
-| ticket | jira/github | adapter | stub |
-| alert | slack/pagerduty/email/whatsapp | adapter | stub |
-| respond | wazuh/firewall | adapter | stub |
-| report | report generator | adapter | stub |
-| comply | cert-in builder | adapter | stub |
-| learn | training pipeline | adapter | stub |
+| ticket | jira/github | adapter | adapter-driven (fallback enabled) |
+| alert | slack/pagerduty/email/whatsapp | adapter | adapter-driven (fallback enabled) |
+| respond | wazuh/firewall | adapter | adapter-driven (policy gated) |
+| report | report generator | adapter | adapter-driven (fallback enabled) |
+| comply | cert-in builder | adapter | adapter-driven (fallback enabled) |
+| learn | training pipeline | adapter | adapter-driven (fallback enabled) |

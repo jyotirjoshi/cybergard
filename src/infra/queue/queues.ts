@@ -7,7 +7,7 @@ export const PIPELINE_RUN_JOB_NAME = "pipeline.run";
 
 export type PipelineQueue = Pick<Queue, "add">;
 
-function buildQueueConnection(redisUrl: string): Record<string, unknown> {
+export function makeQueueConnection(redisUrl: string): Record<string, unknown> {
   const parsed = new URL(redisUrl);
   const connection: Record<string, unknown> = {
     host: parsed.hostname,
@@ -31,7 +31,7 @@ function buildQueueConnection(redisUrl: string): Record<string, unknown> {
 }
 
 export function makeQueues(redisUrl: string) {
-  const connection = buildQueueConnection(redisUrl);
+  const connection = makeQueueConnection(redisUrl);
   return {
     pipelineQueue: new Queue(PIPELINE_QUEUE, { connection: connection as any }),
     stageQueue: new Queue(STAGE_QUEUE, { connection: connection as any }),
