@@ -1,5 +1,8 @@
 import type { StageOutputMap } from "../../domain/contracts.js";
 import type { StageName } from "../../domain/stages.js";
+import { createHash } from "node:crypto";
+import { makePipelineRunIdempotencyKey, type PipelineRunIdentity } from "./idempotency-lock.js";
+import { PIPELINE_RUN_JOB_NAME, type PipelineQueue } from "./queues.js";
 
 const ORDER: StageName[] = [
   "discover",
@@ -26,18 +29,96 @@ export type EnqueueInput = {
   scheduleWindow: string;
 };
 
-export type OrchestratorContext = {
-  runStage: <S extends StageName>(runId: string, stage: S) => Promise<StageOutputMap[S]>;
+export type EnqueueDependencies = {
+  pipelineQueue: PipelineQueue;
 };
 
-export async function enqueuePipelineRun(input: EnqueueInput): Promise<{ runId: string }> {
-  const runId = `run_${crypto.randomUUID()}`;
-  void input;
+type DegradedStage = "discover" | "recon" | "scan";
+type EscalationStage = "ticket" | "alert";
+type IncidentStage = "respond";
+
+export type OrchestratorContext = {
+  runStage: <S extends StageName>(runId: string, stage: S) => Promise<StageOutputMap[S]>;
+  onDegraded?: (event: { runId: string; stage: DegradedStage; error: unknown }) => Promise<void> | void;
+  onEscalation?: (event: { runId: string; stage: EscalationStage; error: unknown }) => Promise<void> | void;
+  onIncident?: (event: { runId: string; stage: IncidentStage; error: unknown }) => Promise<void> | void;
+};
+
+export type OrchestratorRunStatus = {
+  degraded: boolean;
+  manualReview: boolean;
+  escalatedStages: EscalationStage[];
+  incidentStages: IncidentStage[];
+};
+
+const DEGRADE_STAGES = new Set<StageName>(["discover", "recon", "scan"]);
+const ESCALATION_RETRY_STAGES = new Set<StageName>(["ticket", "alert"]);
+
+function makeDeterministicRunId(identity: PipelineRunIdentity): string {
+  const idempotencyKey = makePipelineRunIdempotencyKey(identity);
+  const digest = createHash("sha256").update(idempotencyKey).digest("hex");
+  return `run_${digest.slice(0, 24)}`;
+}
+
+export async function enqueuePipelineRun(
+  input: EnqueueInput,
+  deps: EnqueueDependencies,
+): Promise<{ runId: string }> {
+  const runId = makeDeterministicRunId(input);
+  await deps.pipelineQueue.add(PIPELINE_RUN_JOB_NAME, { ...input, runId }, { jobId: runId });
   return { runId };
 }
 
-export async function runOrchestrator(ctx: OrchestratorContext, runId: string): Promise<void> {
+export async function runOrchestrator(ctx: OrchestratorContext, runId: string): Promise<OrchestratorRunStatus> {
+  const status: OrchestratorRunStatus = {
+    degraded: false,
+    manualReview: false,
+    escalatedStages: [],
+    incidentStages: [],
+  };
+
   for (const stage of ORDER) {
+    if (DEGRADE_STAGES.has(stage)) {
+      try {
+        await ctx.runStage(runId, stage);
+      } catch (error) {
+        status.degraded = true;
+        status.manualReview = true;
+        await ctx.onDegraded?.({ runId, stage: stage as DegradedStage, error });
+      }
+      continue;
+    }
+
+    if (ESCALATION_RETRY_STAGES.has(stage)) {
+      try {
+        await ctx.runStage(runId, stage);
+      } catch (error) {
+        status.escalatedStages.push(stage as EscalationStage);
+        await ctx.onEscalation?.({ runId, stage: stage as EscalationStage, error });
+        try {
+          await ctx.runStage(runId, stage);
+        } catch {
+          // Escalated stage remains recorded; execution proceeds by policy.
+        }
+      }
+      continue;
+    }
+
+    if (stage === "respond") {
+      try {
+        await ctx.runStage(runId, stage);
+      } catch (error) {
+        status.incidentStages.push(stage);
+        if (!ctx.onIncident) {
+          throw new Error("respond failure requires incident hook");
+        }
+        await ctx.onIncident({ runId, stage, error });
+      }
+      continue;
+    }
+
     await ctx.runStage(runId, stage);
   }
+
+  return status;
 }

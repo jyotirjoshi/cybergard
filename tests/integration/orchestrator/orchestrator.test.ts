@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makePipelineRunRepo } from "../../../src/infra/db/repositories/pipeline-run.repo";
 import { makeFindingRepo } from "../../../src/infra/db/repositories/finding.repo";
-import { getNextStage } from "../../../src/infra/queue/orchestrator";
+import { enqueuePipelineRun, getNextStage, runOrchestrator } from "../../../src/infra/queue/orchestrator";
 
 describe("pipeline run repository", () => {
   it("creates a run with queued status", async () => {
@@ -74,5 +74,98 @@ describe("orchestrator stage order", () => {
   it("walks through ordered stages", () => {
     expect(getNextStage("discover")).toBe("recon");
     expect(getNextStage("learn")).toBeNull();
+  });
+});
+
+describe("enqueue pipeline run", () => {
+  it("derives deterministic run ids and enqueues via provided queue", async () => {
+    const calls: Array<{ name: string; payload: unknown; options: unknown }> = [];
+    const pipelineQueue = {
+      add: async (name: string, payload: unknown, options: unknown) => {
+        calls.push({ name, payload, options });
+        return { id: "job-1" };
+      },
+    };
+
+    const input = {
+      tenantId: "tenant-a",
+      scopeHash: "scope-a",
+      scheduleWindow: "2026-06-18T00:00:00Z",
+    };
+
+    const first = await enqueuePipelineRun(input, { pipelineQueue });
+    const second = await enqueuePipelineRun(input, { pipelineQueue });
+
+    expect(first.runId).toBe(second.runId);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.name).toBe("pipeline.run");
+    expect(calls[0]?.payload).toEqual({ ...input, runId: first.runId });
+    expect(calls[0]?.options).toEqual({ jobId: first.runId });
+  });
+});
+
+describe("orchestrator failure policy", () => {
+  it("marks degraded and manual review when discover/recon/scan fails", async () => {
+    const degraded: string[] = [];
+    const result = await runOrchestrator(
+      {
+        runStage: async (_runId, stage) => {
+          if (stage === "discover") throw new Error("discover failed");
+          return {} as any;
+        },
+        onDegraded: ({ stage }) => degraded.push(stage),
+      },
+      "run-1",
+    );
+
+    expect(result.degraded).toBe(true);
+    expect(result.manualReview).toBe(true);
+    expect(degraded).toEqual(["discover"]);
+  });
+
+  it("retries ticket/alert once and escalates", async () => {
+    const attempts: Record<string, number> = { ticket: 0, alert: 0 };
+    const escalations: string[] = [];
+
+    const result = await runOrchestrator(
+      {
+        runStage: async (_runId, stage) => {
+          if (stage === "ticket") {
+            attempts.ticket += 1;
+            if (attempts.ticket === 1) throw new Error("ticket failed");
+          }
+          if (stage === "alert") {
+            attempts.alert += 1;
+            if (attempts.alert === 1) throw new Error("alert failed");
+          }
+          return {} as any;
+        },
+        onEscalation: ({ stage }) => escalations.push(stage),
+      },
+      "run-2",
+    );
+
+    expect(attempts.ticket).toBe(2);
+    expect(attempts.alert).toBe(2);
+    expect(escalations).toEqual(["ticket", "alert"]);
+    expect(result.escalatedStages).toEqual(["ticket", "alert"]);
+  });
+
+  it("triggers incident hook when respond fails", async () => {
+    const incidents: string[] = [];
+
+    const result = await runOrchestrator(
+      {
+        runStage: async (_runId, stage) => {
+          if (stage === "respond") throw new Error("respond failed");
+          return {} as any;
+        },
+        onIncident: ({ stage }) => incidents.push(stage),
+      },
+      "run-3",
+    );
+
+    expect(incidents).toEqual(["respond"]);
+    expect(result.incidentStages).toEqual(["respond"]);
   });
 });

@@ -1,5 +1,15 @@
 import Redis from "ioredis";
 
+export type PipelineRunIdentity = {
+  tenantId: string;
+  scopeHash: string;
+  scheduleWindow: string;
+};
+
+export function makePipelineRunIdempotencyKey(identity: PipelineRunIdentity): string {
+  return `${identity.tenantId}:${identity.scopeHash}:${identity.scheduleWindow}`;
+}
+
 export function makeIdempotencyLock(redisUrl: string) {
   const redis = new Redis(redisUrl, { maxRetriesPerRequest: null });
   return {
