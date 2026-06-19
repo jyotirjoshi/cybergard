@@ -91,10 +91,21 @@ describe("enqueue pipeline run", () => {
 
   it("derives deterministic run ids and enqueues via provided queue", async () => {
     const calls: Array<{ name: string; payload: unknown; options: unknown }> = [];
+    const acquires: Array<{ key: string; ttlMs: number }> = [];
+    const releases: string[] = [];
     const pipelineQueue = {
       add: async (name: string, payload: unknown, options: unknown) => {
         calls.push({ name, payload, options });
         return { id: "job-1" };
+      },
+    };
+    const idempotencyLock = {
+      acquire: async (key: string, ttlMs: number) => {
+        acquires.push({ key, ttlMs });
+        return true;
+      },
+      release: async (key: string) => {
+        releases.push(key);
       },
     };
 
@@ -104,14 +115,75 @@ describe("enqueue pipeline run", () => {
       scheduleWindow: "2026-06-18T00:00:00Z",
     };
 
-    const first = await enqueuePipelineRun(input, { pipelineQueue });
-    const second = await enqueuePipelineRun(input, { pipelineQueue });
+    const first = await enqueuePipelineRun(input, { pipelineQueue, idempotencyLock });
+    const second = await enqueuePipelineRun(input, { pipelineQueue, idempotencyLock });
 
     expect(first.runId).toBe(second.runId);
     expect(calls).toHaveLength(2);
     expect(calls[0]?.name).toBe("pipeline.run");
     expect(calls[0]?.payload).toEqual({ ...input, runId: first.runId });
     expect(calls[0]?.options).toEqual({ jobId: first.runId });
+    expect(acquires).toEqual([
+      { key: buildRunIdempotencyKey(input), ttlMs: 30_000 },
+      { key: buildRunIdempotencyKey(input), ttlMs: 30_000 },
+    ]);
+    expect(releases).toEqual([buildRunIdempotencyKey(input), buildRunIdempotencyKey(input)]);
+  });
+
+  it("returns deterministic runId and skips queue add when lock is not acquired", async () => {
+    const addCalls: Array<unknown> = [];
+    const pipelineQueue = {
+      add: async (...args: unknown[]) => {
+        addCalls.push(args);
+        return { id: "job-1" };
+      },
+    };
+    const idempotencyLock = {
+      acquire: async () => false,
+      release: async () => undefined,
+    };
+    const input = {
+      tenantId: "tenant-a",
+      scopeHash: "scope-a",
+      scheduleWindow: "2026-06-18T00:00:00Z",
+    };
+
+    const result = await enqueuePipelineRun(input, { pipelineQueue, idempotencyLock });
+
+    expect(result.runId).toBeTruthy();
+    expect(addCalls).toHaveLength(0);
+  });
+
+  it("acquires lock, enqueues, then releases lock", async () => {
+    const callOrder: string[] = [];
+    const input = {
+      tenantId: "tenant-a",
+      scopeHash: "scope-a",
+      scheduleWindow: "2026-06-18T00:00:00Z",
+    };
+    const idempotencyKey = buildRunIdempotencyKey(input);
+    const pipelineQueue = {
+      add: async () => {
+        callOrder.push("add");
+        return { id: "job-1" };
+      },
+    };
+    const idempotencyLock = {
+      acquire: async (key: string, ttlMs: number) => {
+        expect(key).toBe(idempotencyKey);
+        expect(ttlMs).toBe(30_000);
+        callOrder.push("acquire");
+        return true;
+      },
+      release: async (key: string) => {
+        expect(key).toBe(idempotencyKey);
+        callOrder.push("release");
+      },
+    };
+
+    await enqueuePipelineRun(input, { pipelineQueue, idempotencyLock });
+
+    expect(callOrder).toEqual(["acquire", "add", "release"]);
   });
 });
 
@@ -208,7 +280,7 @@ describe("orchestrator failure policy", () => {
     expect(result.incidentStages).toEqual(["respond"]);
   });
 
-  it("records incident stage when respond fails even without incident hook", async () => {
+  it("records incident details when respond fails even without incident hook", async () => {
     const result = await runOrchestrator(
       {
         runStage: async (_runId, stage) => {
@@ -220,5 +292,9 @@ describe("orchestrator failure policy", () => {
     );
 
     expect(result.incidentStages).toEqual(["respond"]);
+    expect(result.incidentEvents).toHaveLength(1);
+    expect(result.incidentEvents[0]?.runId).toBe("run-5");
+    expect(result.incidentEvents[0]?.stage).toBe("respond");
+    expect(result.incidentEvents[0]?.error).toBeInstanceOf(Error);
   });
 });

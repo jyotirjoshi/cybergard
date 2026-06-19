@@ -1,7 +1,11 @@
 import type { StageOutputMap } from "../../domain/contracts.js";
 import type { StageName } from "../../domain/stages.js";
 import { createHash } from "node:crypto";
-import { buildRunIdempotencyKey, type PipelineRunIdentity } from "./idempotency-lock.js";
+import {
+  buildRunIdempotencyKey,
+  type PipelineRunIdentity,
+  type PipelineRunIdempotencyLock,
+} from "./idempotency-lock.js";
 import { PIPELINE_RUN_JOB_NAME, type PipelineQueue } from "./queues.js";
 
 const ORDER: StageName[] = [
@@ -31,12 +35,15 @@ export type EnqueueInput = {
 
 export type EnqueueDependencies = {
   pipelineQueue: PipelineQueue;
+  idempotencyLock: PipelineRunIdempotencyLock;
+  lockTtlMs?: number;
 };
 
 type DegradedStage = "discover" | "recon" | "scan";
 type EscalationStage = "ticket" | "alert";
 type IncidentStage = "respond";
 type EscalationEvent = { runId: string; stage: EscalationStage; error: unknown };
+type IncidentEvent = { runId: string; stage: IncidentStage; error: unknown };
 
 export type OrchestratorContext = {
   runStage: <S extends StageName>(runId: string, stage: S) => Promise<StageOutputMap[S]>;
@@ -51,6 +58,7 @@ export type OrchestratorRunStatus = {
   escalatedStages: EscalationStage[];
   escalationEvents: EscalationEvent[];
   incidentStages: IncidentStage[];
+  incidentEvents: IncidentEvent[];
 };
 
 const DEGRADE_STAGES = new Set<StageName>(["discover", "recon", "scan"]);
@@ -67,7 +75,20 @@ export async function enqueuePipelineRun(
   deps: EnqueueDependencies,
 ): Promise<{ runId: string }> {
   const runId = makeDeterministicRunId(input);
-  await deps.pipelineQueue.add(PIPELINE_RUN_JOB_NAME, { ...input, runId }, { jobId: runId });
+  const idempotencyKey = buildRunIdempotencyKey(input);
+  const ttlMs = deps.lockTtlMs ?? 30_000;
+  const acquired = await deps.idempotencyLock.acquire(idempotencyKey, ttlMs);
+
+  if (!acquired) {
+    return { runId };
+  }
+
+  try {
+    await deps.pipelineQueue.add(PIPELINE_RUN_JOB_NAME, { ...input, runId }, { jobId: runId });
+  } finally {
+    await deps.idempotencyLock.release(idempotencyKey);
+  }
+
   return { runId };
 }
 
@@ -78,6 +99,7 @@ export async function runOrchestrator(ctx: OrchestratorContext, runId: string): 
     escalatedStages: [],
     escalationEvents: [],
     incidentStages: [],
+    incidentEvents: [],
   };
 
   for (const stage of ORDER) {
@@ -113,8 +135,10 @@ export async function runOrchestrator(ctx: OrchestratorContext, runId: string): 
       try {
         await ctx.runStage(runId, stage);
       } catch (error) {
+        const incidentEvent: IncidentEvent = { runId, stage, error };
         status.incidentStages.push(stage);
-        await ctx.onIncident?.({ runId, stage, error });
+        status.incidentEvents.push(incidentEvent);
+        await ctx.onIncident?.(incidentEvent);
       }
       continue;
     }
