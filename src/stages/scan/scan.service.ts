@@ -22,6 +22,14 @@ type ScanDeps = {
   nuclei: { scan: (urls: string[]) => Promise<ScanFinding[]> };
   trivy: { scan: (images: string[]) => Promise<ScanFinding[]> };
   semgrep: { scan: (repos: string[]) => Promise<ScanFinding[]> };
+  nikto?: { scan: (urls: string[]) => Promise<ScanFinding[]> };
+  gobuster?: { scan: (urls: string[]) => Promise<ScanFinding[]> };
+  ffuf?: { scan: (urls: string[]) => Promise<ScanFinding[]> };
+  sqlmap?: { scan: (urls: string[]) => Promise<ScanFinding[]> };
+  wpscan?: { scan: (urls: string[]) => Promise<ScanFinding[]> };
+  bandit?: { scan: (repos: string[]) => Promise<ScanFinding[]> };
+  checkov?: { scan: (repos: string[]) => Promise<ScanFinding[]> };
+  eslintSecurity?: { scan: (repos: string[]) => Promise<ScanFinding[]> };
 };
 
 export function buildFingerprint(assetId: string, vulnKey: string, location: string, evidenceHash: string): string {
@@ -38,8 +46,16 @@ export function makeScanService(deps: ScanDeps) {
       const rawFindings = [
         ...(await deps.zap.scan(input.urls)),
         ...(await deps.nuclei.scan(input.urls)),
+        ...(deps.nikto ? await deps.nikto.scan(input.urls) : []),
+        ...(deps.gobuster ? await deps.gobuster.scan(input.urls) : []),
+        ...(deps.ffuf ? await deps.ffuf.scan(input.urls) : []),
+        ...(deps.sqlmap ? await deps.sqlmap.scan(input.urls) : []),
+        ...(deps.wpscan ? await deps.wpscan.scan(input.urls) : []),
         ...(await deps.trivy.scan(input.images)),
         ...(await deps.semgrep.scan(input.repos)),
+        ...(deps.bandit ? await deps.bandit.scan(input.repos) : []),
+        ...(deps.checkov ? await deps.checkov.scan(input.repos) : []),
+        ...(deps.eslintSecurity ? await deps.eslintSecurity.scan(input.repos) : []),
       ];
 
       const seen = new Set<string>();

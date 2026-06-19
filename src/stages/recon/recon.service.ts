@@ -12,6 +12,10 @@ type ReconDeps = {
   abuseipdb: { check: (indicator: string) => Promise<ThreatCheckResult> };
   virustotal: { check: (indicator: string) => Promise<ThreatCheckResult> };
   urlhaus: { check: (indicator: string) => Promise<ThreatCheckResult> };
+  phishtank?: { check: (indicator: string) => Promise<ThreatCheckResult> };
+  hibp?: { check: (indicator: string) => Promise<ThreatCheckResult> };
+  malwarebazaar?: { check: (indicator: string) => Promise<ThreatCheckResult> };
+  misp?: { check: (indicator: string) => Promise<ThreatCheckResult> };
 };
 
 export function makeReconService(deps: ReconDeps) {
@@ -32,6 +36,10 @@ export function makeReconService(deps: ReconDeps) {
           deps.abuseipdb.check(asset.value),
           deps.virustotal.check(asset.value),
           deps.urlhaus.check(asset.value),
+          ...(deps.phishtank ? [deps.phishtank.check(asset.value)] : []),
+          ...(deps.hibp ? [deps.hibp.check(asset.value)] : []),
+          ...(deps.malwarebazaar ? [deps.malwarebazaar.check(asset.value)] : []),
+          ...(deps.misp ? [deps.misp.check(asset.value)] : []),
         ]);
 
         intelMatches.push({

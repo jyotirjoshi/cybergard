@@ -6,6 +6,10 @@ import { makeWhatsAppAdapter } from "../plugins/alert/whatsapp.adapter.js";
 import { makeSlackAdapter } from "../plugins/alert/slack.adapter.js";
 import { makePagerDutyAdapter } from "../plugins/alert/pagerduty.adapter.js";
 import { makeEmailAdapter } from "../plugins/alert/email.adapter.js";
+import { makeTeamsAdapter } from "../plugins/alert/teams.adapter.js";
+import { makeSplunkAdapter } from "../plugins/alert/splunk.adapter.js";
+import { makeSentinelAdapter } from "../plugins/alert/sentinel.adapter.js";
+import { makePrometheusAdapter } from "../plugins/alert/prometheus.adapter.js";
 import { makeCertInAdapter } from "../plugins/comply/certin.adapter.js";
 import { makeAmassAdapter } from "../plugins/discover/amass.adapter.js";
 import { makeDnsreconAdapter } from "../plugins/discover/dnsrecon.adapter.js";
@@ -15,18 +19,33 @@ import { makeSubfinderAdapter } from "../plugins/discover/subfinder.adapter.js";
 import { makeTheHarvesterAdapter } from "../plugins/discover/theharvester.adapter.js";
 import { makeTrainingBatchAdapter } from "../plugins/learn/training-batch.adapter.js";
 import { makeAbuseIpDbAdapter } from "../plugins/recon/abuseipdb.adapter.js";
+import { makeHibpAdapter } from "../plugins/recon/hibp.adapter.js";
+import { makeMalwareBazaarAdapter } from "../plugins/recon/malwarebazaar.adapter.js";
+import { makeMispAdapter } from "../plugins/recon/misp.adapter.js";
 import { makeOtxAdapter } from "../plugins/recon/otx.adapter.js";
+import { makePhishTankAdapter } from "../plugins/recon/phishtank.adapter.js";
 import { makeUrlhausAdapter } from "../plugins/recon/urlhaus.adapter.js";
 import { makeVirusTotalAdapter } from "../plugins/recon/virustotal.adapter.js";
 import { makeSecurityReportAdapter } from "../plugins/report/security-report.adapter.js";
+import { makeGrafanaAdapter } from "../plugins/report/grafana.adapter.js";
 import { makeFirewallAdapter } from "../plugins/respond/firewall.adapter.js";
 import { makeWazuhAdapter } from "../plugins/respond/wazuh.adapter.js";
+import { makeBanditAdapter } from "../plugins/scan/bandit.adapter.js";
+import { makeCheckovAdapter } from "../plugins/scan/checkov.adapter.js";
+import { makeEslintSecurityAdapter } from "../plugins/scan/eslint-security.adapter.js";
+import { makeFfufAdapter } from "../plugins/scan/ffuf.adapter.js";
+import { makeGobusterAdapter } from "../plugins/scan/gobuster.adapter.js";
+import { makeNiktoAdapter } from "../plugins/scan/nikto.adapter.js";
 import { makeNucleiAdapter } from "../plugins/scan/nuclei.adapter.js";
 import { makeSemgrepAdapter } from "../plugins/scan/semgrep.adapter.js";
+import { makeSqlmapAdapter } from "../plugins/scan/sqlmap.adapter.js";
 import { makeTrivyAdapter } from "../plugins/scan/trivy.adapter.js";
+import { makeWpscanAdapter } from "../plugins/scan/wpscan.adapter.js";
 import { makeZapAdapter } from "../plugins/scan/zap.adapter.js";
 import { makeGithubAdapter } from "../plugins/ticket/github.adapter.js";
 import { makeJiraAdapter } from "../plugins/ticket/jira.adapter.js";
+import { makeGitlabAdapter } from "../plugins/ticket/gitlab.adapter.js";
+import { makeFreshdeskAdapter } from "../plugins/ticket/freshdesk.adapter.js";
 import { makeAlertService } from "../stages/alert/alert.service.js";
 import { makeComplyService } from "../stages/comply/comply.service.js";
 import { makeDiscoverService } from "../stages/discover/discover.service.js";
@@ -224,6 +243,18 @@ function makeScanDeps(env: AppEnv) {
   const nuclei = env.enableScanNuclei ? makeNucleiAdapter() : null;
   const trivy = env.enableScanTrivy ? makeTrivyAdapter() : null;
   const semgrep = env.enableScanSemgrep ? makeSemgrepAdapter() : null;
+  const nikto = env.enableScanNikto ? makeNiktoAdapter() : null;
+  const sqlmap = env.enableScanSqlmap && env.consentIntrusiveScan ? makeSqlmapAdapter() : null;
+  const wpscan = env.enableScanWpscan ? makeWpscanAdapter() : null;
+  const bandit = env.enableScanBandit ? makeBanditAdapter() : null;
+  const checkov = env.enableScanCheckov ? makeCheckovAdapter() : null;
+  const eslintSecurity = env.enableScanEslintSecurity ? makeEslintSecurityAdapter() : null;
+  const gobuster = env.enableScanGobuster && env.scanWordlistPath ? makeGobusterAdapter(env.scanWordlistPath) : null;
+  const ffuf = env.enableScanFfuf && env.scanWordlistPath ? makeFfufAdapter(env.scanWordlistPath) : null;
+
+  function mapGenericFindings(source: string, findings: unknown[]): ScanFinding[] {
+    return findings.map((finding, index) => coerceScanFinding(source, finding, index));
+  }
 
   return {
     zap: {
@@ -351,6 +382,54 @@ function makeScanDeps(env: AppEnv) {
         }
 
         return findings;
+      },
+    },
+    nikto: {
+      scan: async (urls: string[]) => {
+        if (!nikto) return [];
+        return mapGenericFindings("nikto", await nikto.scan(urls));
+      },
+    },
+    gobuster: {
+      scan: async (urls: string[]) => {
+        if (!gobuster) return [];
+        return mapGenericFindings("gobuster", await gobuster.scan(urls));
+      },
+    },
+    ffuf: {
+      scan: async (urls: string[]) => {
+        if (!ffuf) return [];
+        return mapGenericFindings("ffuf", await ffuf.scan(urls));
+      },
+    },
+    sqlmap: {
+      scan: async (urls: string[]) => {
+        if (!sqlmap) return [];
+        return mapGenericFindings("sqlmap", await sqlmap.scan(urls));
+      },
+    },
+    wpscan: {
+      scan: async (urls: string[]) => {
+        if (!wpscan) return [];
+        return mapGenericFindings("wpscan", await wpscan.scan(urls));
+      },
+    },
+    bandit: {
+      scan: async (repos: string[]) => {
+        if (!bandit) return [];
+        return mapGenericFindings("bandit", await bandit.scan(repos));
+      },
+    },
+    checkov: {
+      scan: async (repos: string[]) => {
+        if (!checkov) return [];
+        return mapGenericFindings("checkov", await checkov.scan(repos));
+      },
+    },
+    eslintSecurity: {
+      scan: async (repos: string[]) => {
+        if (!eslintSecurity) return [];
+        return mapGenericFindings("eslint-security", await eslintSecurity.scan(repos));
       },
     },
   };
@@ -502,6 +581,14 @@ export function makeStageRuntime(env: AppEnv): StageRuntime {
     urlhaus: env.enableReconUrlhaus
       ? makeUrlhausAdapter()
       : { check: async () => ({ malicious: false, source: "urlhaus" }) },
+    phishtank: env.enableReconPhishtank ? makePhishTankAdapter(env.phishtankApiKey) : undefined,
+    hibp: env.enableReconHibp && env.hibpApiKey ? makeHibpAdapter(env.hibpApiKey) : undefined,
+    malwarebazaar: env.enableReconMalwarebazaar
+      ? makeMalwareBazaarAdapter(env.malwarebazaarApiKey)
+      : undefined,
+    misp: env.enableReconMisp && env.mispBaseUrl && env.mispApiKey
+      ? makeMispAdapter(env.mispBaseUrl, env.mispApiKey)
+      : undefined,
   });
 
   const scanService = makeScanService(makeScanDeps(env));
@@ -539,6 +626,24 @@ export function makeStageRuntime(env: AppEnv): StageRuntime {
         })
       : null;
 
+  const gitlabAdapter =
+    env.gitlabProjectId && env.gitlabToken
+      ? makeGitlabAdapter({
+          projectId: env.gitlabProjectId,
+          token: env.gitlabToken,
+          baseUrl: env.gitlabBaseUrl,
+        })
+      : null;
+
+  const freshdeskAdapter =
+    env.freshdeskBaseUrl && env.freshdeskApiKey && env.freshdeskRequesterEmail
+      ? makeFreshdeskAdapter({
+          baseUrl: env.freshdeskBaseUrl,
+          apiKey: env.freshdeskApiKey,
+          requesterEmail: env.freshdeskRequesterEmail,
+        })
+      : null;
+
   const ticketService = makeTicketService({
     jira: jiraAdapter
       ? {
@@ -555,6 +660,28 @@ export function makeStageRuntime(env: AppEnv): StageRuntime {
       ? {
           createIssue: async (input) =>
             githubAdapter.createIssue({
+              title: input.title,
+              body: input.body,
+              priority: input.priority,
+              labels: input.labels,
+            }),
+        }
+      : undefined,
+    gitlab: gitlabAdapter
+      ? {
+          createIssue: async (input) =>
+            gitlabAdapter.createIssue({
+              title: input.title,
+              body: input.body,
+              priority: input.priority,
+              labels: input.labels,
+            }),
+        }
+      : undefined,
+    freshdesk: freshdeskAdapter
+      ? {
+          createIssue: async (input) =>
+            freshdeskAdapter.createIssue({
               title: input.title,
               body: input.body,
               priority: input.priority,
@@ -606,11 +733,39 @@ export function makeStageRuntime(env: AppEnv): StageRuntime {
         })
       : null;
 
+  const teamsAdapter = env.teamsWebhookUrl ? makeTeamsAdapter({ webhookUrl: env.teamsWebhookUrl }) : null;
+  const splunkAdapter =
+    env.splunkHecUrl && env.splunkHecToken
+      ? makeSplunkAdapter({
+          hecUrl: env.splunkHecUrl,
+          token: env.splunkHecToken,
+          index: env.splunkHecIndex,
+          source: env.splunkHecSource,
+        })
+      : null;
+  const sentinelAdapter =
+    env.sentinelEndpoint && env.sentinelAuthToken
+      ? makeSentinelAdapter({
+          endpoint: env.sentinelEndpoint,
+          authToken: env.sentinelAuthToken,
+        })
+      : null;
+  const prometheusAdapter = env.prometheusPushgatewayUrl
+    ? makePrometheusAdapter({
+        pushgatewayUrl: env.prometheusPushgatewayUrl,
+        jobName: env.prometheusJobName,
+      })
+    : null;
+
   const alertService = makeAlertService({
     slack: slackAdapter ?? undefined,
     pagerduty: pagerDutyAdapter ?? undefined,
     email: emailAdapter ?? undefined,
     whatsapp: whatsappAdapter ?? undefined,
+    teams: teamsAdapter ?? undefined,
+    splunk: splunkAdapter ?? undefined,
+    sentinel: sentinelAdapter ?? undefined,
+    prometheus: prometheusAdapter ?? undefined,
   });
 
   const respondService = makeRespondService({
@@ -639,6 +794,14 @@ export function makeStageRuntime(env: AppEnv): StageRuntime {
           authToken: env.securityReportAuthToken,
         })
       : undefined,
+    dashboardPublisher:
+      env.grafanaBaseUrl && env.grafanaApiToken
+        ? makeGrafanaAdapter({
+            baseUrl: env.grafanaBaseUrl,
+            apiToken: env.grafanaApiToken,
+            dashboardUid: env.grafanaDashboardUid,
+          })
+        : undefined,
   });
 
   const complyService = makeComplyService({

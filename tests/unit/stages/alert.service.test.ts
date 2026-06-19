@@ -36,4 +36,22 @@ describe("alert service", () => {
       { ticketKey: "TICKET-2", reason: "no channel acknowledged critical alert" },
     ]);
   });
+
+  it("supports teams channel dispatch", async () => {
+    const service = makeAlertService({
+      teams: {
+        sendAlert: async () => ({ channel: "teams", status: "sent" }),
+      },
+      fallbackToStub: false,
+    });
+
+    const out = await service.runAlertStage({
+      created_tickets: [{ key: "TICKET-TEAMS", priority: "P2" }],
+    });
+
+    expect(out.alert_dispatches).toEqual([
+      { ticketKey: "TICKET-TEAMS", channel: "teams", status: "sent", id: undefined },
+    ]);
+    expect(out.unacked_critical).toEqual([]);
+  });
 });

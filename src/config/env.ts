@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hydrateFileBackedSecrets } from "../security/secrets.js";
 
 const booleanFlag = z
   .preprocess((value) => {
@@ -23,8 +24,14 @@ const schema = z.object({
   OTX_API_KEY: z.string().min(1).optional(),
   ABUSEIPDB_API_KEY: z.string().min(1).optional(),
   VIRUSTOTAL_API_KEY: z.string().min(1).optional(),
+  PHISHTANK_API_KEY: z.string().min(1).optional(),
+  HIBP_API_KEY: z.string().min(1).optional(),
+  MALWAREBAZAAR_API_KEY: z.string().min(1).optional(),
+  MISP_BASE_URL: z.string().min(1).optional(),
+  MISP_API_KEY: z.string().min(1).optional(),
   NVD_API_KEY: z.string().min(1).optional(),
   ZAP_BASE_URL: z.string().min(1).optional(),
+  SCAN_WORDLIST_PATH: z.string().min(1).optional(),
 
   JIRA_BASE_URL: z.string().min(1).optional(),
   JIRA_EMAIL: z.string().min(1).optional(),
@@ -36,11 +43,26 @@ const schema = z.object({
   GITHUB_REPO: z.string().min(1).optional(),
   GITHUB_TOKEN: z.string().min(1).optional(),
   GITHUB_API_BASE_URL: z.string().min(1).optional(),
+  GITLAB_BASE_URL: z.string().min(1).optional(),
+  GITLAB_PROJECT_ID: z.string().min(1).optional(),
+  GITLAB_TOKEN: z.string().min(1).optional(),
+  FRESHDESK_BASE_URL: z.string().min(1).optional(),
+  FRESHDESK_API_KEY: z.string().min(1).optional(),
+  FRESHDESK_REQUESTER_EMAIL: z.string().min(1).optional(),
 
   SLACK_WEBHOOK_URL: z.string().min(1).optional(),
   SLACK_BOT_TOKEN: z.string().min(1).optional(),
   SLACK_CHANNEL: z.string().min(1).optional(),
   SLACK_API_BASE_URL: z.string().min(1).optional(),
+  TEAMS_WEBHOOK_URL: z.string().min(1).optional(),
+  SPLUNK_HEC_URL: z.string().min(1).optional(),
+  SPLUNK_HEC_TOKEN: z.string().min(1).optional(),
+  SPLUNK_HEC_INDEX: z.string().min(1).optional(),
+  SPLUNK_HEC_SOURCE: z.string().min(1).optional(),
+  SENTINEL_ENDPOINT: z.string().min(1).optional(),
+  SENTINEL_AUTH_TOKEN: z.string().min(1).optional(),
+  PROMETHEUS_PUSHGATEWAY_URL: z.string().min(1).optional(),
+  PROMETHEUS_JOB_NAME: z.string().min(1).optional(),
 
   PAGERDUTY_ROUTING_KEY: z.string().min(1).optional(),
   PAGERDUTY_SOURCE: z.string().min(1).optional(),
@@ -69,6 +91,9 @@ const schema = z.object({
 
   SECURITY_REPORT_ENDPOINT: z.string().min(1).optional(),
   SECURITY_REPORT_AUTH_TOKEN: z.string().min(1).optional(),
+  GRAFANA_BASE_URL: z.string().min(1).optional(),
+  GRAFANA_API_TOKEN: z.string().min(1).optional(),
+  GRAFANA_DASHBOARD_UID: z.string().min(1).optional(),
 
   CERTIN_ENDPOINT: z.string().min(1).optional(),
   CERTIN_AUTH_TOKEN: z.string().min(1).optional(),
@@ -76,6 +101,10 @@ const schema = z.object({
   TRAINING_PIPELINE_ENDPOINT: z.string().min(1).optional(),
   TRAINING_PIPELINE_AUTH_TOKEN: z.string().min(1).optional(),
 
+  VALIDATE_CREDENTIALS_ON_START: booleanFlag,
+  STRICT_STARTUP_VALIDATION: booleanFlag,
+  VALIDATE_LIVE_ENDPOINTS: booleanFlag,
+  ENABLE_METRICS_ENDPOINT: booleanFlag,
   MIGRATE_ON_START: booleanFlag,
   AUTO_BLOCK_ENABLED: booleanFlag,
   CONSENT_INTRUSIVE_SCAN: booleanFlag,
@@ -86,10 +115,22 @@ const schema = z.object({
   ENABLE_DISCOVER_DNSRECON: booleanFlag,
   ENABLE_DISCOVER_THEHARVESTER: booleanFlag,
   ENABLE_RECON_URLHAUS: booleanFlag,
+  ENABLE_RECON_PHISHTANK: booleanFlag,
+  ENABLE_RECON_HIBP: booleanFlag,
+  ENABLE_RECON_MALWAREBAZAAR: booleanFlag,
+  ENABLE_RECON_MISP: booleanFlag,
   ENABLE_SCAN_ZAP: booleanFlag,
   ENABLE_SCAN_NUCLEI: booleanFlag,
   ENABLE_SCAN_TRIVY: booleanFlag,
   ENABLE_SCAN_SEMGREP: booleanFlag,
+  ENABLE_SCAN_NIKTO: booleanFlag,
+  ENABLE_SCAN_GOBUSTER: booleanFlag,
+  ENABLE_SCAN_FFUF: booleanFlag,
+  ENABLE_SCAN_SQLMAP: booleanFlag,
+  ENABLE_SCAN_WPSCAN: booleanFlag,
+  ENABLE_SCAN_BANDIT: booleanFlag,
+  ENABLE_SCAN_CHECKOV: booleanFlag,
+  ENABLE_SCAN_ESLINT_SECURITY: booleanFlag,
 });
 
 export type AppEnv = {
@@ -103,8 +144,14 @@ export type AppEnv = {
   otxApiKey?: string;
   abuseipdbApiKey?: string;
   virustotalApiKey?: string;
+  phishtankApiKey?: string;
+  hibpApiKey?: string;
+  malwarebazaarApiKey?: string;
+  mispBaseUrl?: string;
+  mispApiKey?: string;
   nvdApiKey?: string;
   zapBaseUrl?: string;
+  scanWordlistPath?: string;
 
   jiraBaseUrl?: string;
   jiraEmail?: string;
@@ -116,11 +163,26 @@ export type AppEnv = {
   githubRepo?: string;
   githubToken?: string;
   githubApiBaseUrl?: string;
+  gitlabBaseUrl?: string;
+  gitlabProjectId?: string;
+  gitlabToken?: string;
+  freshdeskBaseUrl?: string;
+  freshdeskApiKey?: string;
+  freshdeskRequesterEmail?: string;
 
   slackWebhookUrl?: string;
   slackBotToken?: string;
   slackChannel?: string;
   slackApiBaseUrl?: string;
+  teamsWebhookUrl?: string;
+  splunkHecUrl?: string;
+  splunkHecToken?: string;
+  splunkHecIndex?: string;
+  splunkHecSource?: string;
+  sentinelEndpoint?: string;
+  sentinelAuthToken?: string;
+  prometheusPushgatewayUrl?: string;
+  prometheusJobName?: string;
 
   pagerdutyRoutingKey?: string;
   pagerdutySource?: string;
@@ -149,6 +211,9 @@ export type AppEnv = {
 
   securityReportEndpoint?: string;
   securityReportAuthToken?: string;
+  grafanaBaseUrl?: string;
+  grafanaApiToken?: string;
+  grafanaDashboardUid?: string;
 
   certinEndpoint?: string;
   certinAuthToken?: string;
@@ -156,6 +221,10 @@ export type AppEnv = {
   trainingPipelineEndpoint?: string;
   trainingPipelineAuthToken?: string;
 
+  validateCredentialsOnStart: boolean;
+  strictStartupValidation: boolean;
+  validateLiveEndpoints: boolean;
+  enableMetricsEndpoint: boolean;
   migrateOnStart: boolean;
   autoBlockEnabled: boolean;
   consentIntrusiveScan: boolean;
@@ -166,14 +235,26 @@ export type AppEnv = {
   enableDiscoverDnsrecon: boolean;
   enableDiscoverTheharvester: boolean;
   enableReconUrlhaus: boolean;
+  enableReconPhishtank: boolean;
+  enableReconHibp: boolean;
+  enableReconMalwarebazaar: boolean;
+  enableReconMisp: boolean;
   enableScanZap: boolean;
   enableScanNuclei: boolean;
   enableScanTrivy: boolean;
   enableScanSemgrep: boolean;
+  enableScanNikto: boolean;
+  enableScanGobuster: boolean;
+  enableScanFfuf: boolean;
+  enableScanSqlmap: boolean;
+  enableScanWpscan: boolean;
+  enableScanBandit: boolean;
+  enableScanCheckov: boolean;
+  enableScanEslintSecurity: boolean;
 };
 
 export function loadEnv(raw: NodeJS.ProcessEnv): AppEnv {
-  const parsed = schema.parse(raw);
+  const parsed = schema.parse(hydrateFileBackedSecrets(raw));
 
   return {
     nodeEnv: parsed.NODE_ENV,
@@ -186,8 +267,14 @@ export function loadEnv(raw: NodeJS.ProcessEnv): AppEnv {
     otxApiKey: parsed.OTX_API_KEY,
     abuseipdbApiKey: parsed.ABUSEIPDB_API_KEY,
     virustotalApiKey: parsed.VIRUSTOTAL_API_KEY,
+    phishtankApiKey: parsed.PHISHTANK_API_KEY,
+    hibpApiKey: parsed.HIBP_API_KEY,
+    malwarebazaarApiKey: parsed.MALWAREBAZAAR_API_KEY,
+    mispBaseUrl: parsed.MISP_BASE_URL,
+    mispApiKey: parsed.MISP_API_KEY,
     nvdApiKey: parsed.NVD_API_KEY,
     zapBaseUrl: parsed.ZAP_BASE_URL,
+    scanWordlistPath: parsed.SCAN_WORDLIST_PATH,
 
     jiraBaseUrl: parsed.JIRA_BASE_URL,
     jiraEmail: parsed.JIRA_EMAIL,
@@ -199,11 +286,26 @@ export function loadEnv(raw: NodeJS.ProcessEnv): AppEnv {
     githubRepo: parsed.GITHUB_REPO,
     githubToken: parsed.GITHUB_TOKEN,
     githubApiBaseUrl: parsed.GITHUB_API_BASE_URL,
+    gitlabBaseUrl: parsed.GITLAB_BASE_URL,
+    gitlabProjectId: parsed.GITLAB_PROJECT_ID,
+    gitlabToken: parsed.GITLAB_TOKEN,
+    freshdeskBaseUrl: parsed.FRESHDESK_BASE_URL,
+    freshdeskApiKey: parsed.FRESHDESK_API_KEY,
+    freshdeskRequesterEmail: parsed.FRESHDESK_REQUESTER_EMAIL,
 
     slackWebhookUrl: parsed.SLACK_WEBHOOK_URL,
     slackBotToken: parsed.SLACK_BOT_TOKEN,
     slackChannel: parsed.SLACK_CHANNEL,
     slackApiBaseUrl: parsed.SLACK_API_BASE_URL,
+    teamsWebhookUrl: parsed.TEAMS_WEBHOOK_URL,
+    splunkHecUrl: parsed.SPLUNK_HEC_URL,
+    splunkHecToken: parsed.SPLUNK_HEC_TOKEN,
+    splunkHecIndex: parsed.SPLUNK_HEC_INDEX,
+    splunkHecSource: parsed.SPLUNK_HEC_SOURCE,
+    sentinelEndpoint: parsed.SENTINEL_ENDPOINT,
+    sentinelAuthToken: parsed.SENTINEL_AUTH_TOKEN,
+    prometheusPushgatewayUrl: parsed.PROMETHEUS_PUSHGATEWAY_URL,
+    prometheusJobName: parsed.PROMETHEUS_JOB_NAME,
 
     pagerdutyRoutingKey: parsed.PAGERDUTY_ROUTING_KEY,
     pagerdutySource: parsed.PAGERDUTY_SOURCE,
@@ -232,6 +334,9 @@ export function loadEnv(raw: NodeJS.ProcessEnv): AppEnv {
 
     securityReportEndpoint: parsed.SECURITY_REPORT_ENDPOINT,
     securityReportAuthToken: parsed.SECURITY_REPORT_AUTH_TOKEN,
+    grafanaBaseUrl: parsed.GRAFANA_BASE_URL,
+    grafanaApiToken: parsed.GRAFANA_API_TOKEN,
+    grafanaDashboardUid: parsed.GRAFANA_DASHBOARD_UID,
 
     certinEndpoint: parsed.CERTIN_ENDPOINT,
     certinAuthToken: parsed.CERTIN_AUTH_TOKEN,
@@ -239,6 +344,10 @@ export function loadEnv(raw: NodeJS.ProcessEnv): AppEnv {
     trainingPipelineEndpoint: parsed.TRAINING_PIPELINE_ENDPOINT,
     trainingPipelineAuthToken: parsed.TRAINING_PIPELINE_AUTH_TOKEN,
 
+    validateCredentialsOnStart: parsed.VALIDATE_CREDENTIALS_ON_START,
+    strictStartupValidation: parsed.STRICT_STARTUP_VALIDATION,
+    validateLiveEndpoints: parsed.VALIDATE_LIVE_ENDPOINTS,
+    enableMetricsEndpoint: parsed.ENABLE_METRICS_ENDPOINT,
     migrateOnStart: parsed.MIGRATE_ON_START,
     autoBlockEnabled: parsed.AUTO_BLOCK_ENABLED,
     consentIntrusiveScan: parsed.CONSENT_INTRUSIVE_SCAN,
@@ -249,9 +358,21 @@ export function loadEnv(raw: NodeJS.ProcessEnv): AppEnv {
     enableDiscoverDnsrecon: parsed.ENABLE_DISCOVER_DNSRECON,
     enableDiscoverTheharvester: parsed.ENABLE_DISCOVER_THEHARVESTER,
     enableReconUrlhaus: parsed.ENABLE_RECON_URLHAUS,
+    enableReconPhishtank: parsed.ENABLE_RECON_PHISHTANK,
+    enableReconHibp: parsed.ENABLE_RECON_HIBP,
+    enableReconMalwarebazaar: parsed.ENABLE_RECON_MALWAREBAZAAR,
+    enableReconMisp: parsed.ENABLE_RECON_MISP,
     enableScanZap: parsed.ENABLE_SCAN_ZAP,
     enableScanNuclei: parsed.ENABLE_SCAN_NUCLEI,
     enableScanTrivy: parsed.ENABLE_SCAN_TRIVY,
     enableScanSemgrep: parsed.ENABLE_SCAN_SEMGREP,
+    enableScanNikto: parsed.ENABLE_SCAN_NIKTO,
+    enableScanGobuster: parsed.ENABLE_SCAN_GOBUSTER,
+    enableScanFfuf: parsed.ENABLE_SCAN_FFUF,
+    enableScanSqlmap: parsed.ENABLE_SCAN_SQLMAP,
+    enableScanWpscan: parsed.ENABLE_SCAN_WPSCAN,
+    enableScanBandit: parsed.ENABLE_SCAN_BANDIT,
+    enableScanCheckov: parsed.ENABLE_SCAN_CHECKOV,
+    enableScanEslintSecurity: parsed.ENABLE_SCAN_ESLINT_SECURITY,
   };
 }

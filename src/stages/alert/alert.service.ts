@@ -1,6 +1,6 @@
 type TicketPriority = "P1" | "P2" | "P3" | "P4";
 type AlertSeverity = "critical" | "high" | "medium" | "low";
-type AlertChannelName = "slack" | "pagerduty" | "email" | "whatsapp";
+type AlertChannelName = "slack" | "pagerduty" | "email" | "whatsapp" | "teams" | "splunk" | "sentinel" | "prometheus";
 
 type CreatedTicket = {
   key?: string;
@@ -26,6 +26,10 @@ type AlertServiceDeps = {
   pagerduty?: AlertAdapter;
   email?: AlertAdapter;
   whatsapp?: AlertAdapter;
+  teams?: AlertAdapter;
+  splunk?: AlertAdapter;
+  sentinel?: AlertAdapter;
+  prometheus?: AlertAdapter;
   fallbackToStub?: boolean;
 };
 
@@ -49,6 +53,10 @@ function resolveChannels(deps: AlertServiceDeps): Array<{ name: AlertChannelName
   if (deps.pagerduty) channels.push({ name: "pagerduty", adapter: deps.pagerduty });
   if (deps.email) channels.push({ name: "email", adapter: deps.email });
   if (deps.whatsapp) channels.push({ name: "whatsapp", adapter: deps.whatsapp });
+  if (deps.teams) channels.push({ name: "teams", adapter: deps.teams });
+  if (deps.splunk) channels.push({ name: "splunk", adapter: deps.splunk });
+  if (deps.sentinel) channels.push({ name: "sentinel", adapter: deps.sentinel });
+  if (deps.prometheus) channels.push({ name: "prometheus", adapter: deps.prometheus });
   return channels;
 }
 

@@ -10,6 +10,7 @@
 6. Start worker: `npm run dev:worker`.
 7. Start scheduler: `npm run dev:scheduler`.
 8. Run migrations manually when needed: `npm run dev:migrate`.
+9. Run staging smoke: `npm run smoke:staging`.
 
 ## Pipeline Coverage
 
@@ -21,6 +22,11 @@
 - Adapter wiring is environment-driven via `src/runtime/stage-handlers.ts`.
 - The orchestrator worker now consumes `pipeline.run` jobs and executes all 11 stages in-order.
 - Set integration keys/URLs in `.env` and enable scanner/recon flags to switch from fallback stubs to live adapters (`ENABLE_DISCOVER_*`, `ENABLE_RECON_*`, `ENABLE_SCAN_*`).
+- Additional real recon adapters: PhishTank, HaveIBeenPwned, MalwareBazaar, MISP.
+- Additional real scan adapters: Nikto, Gobuster, ffuf, SQLMap, WPScan, Bandit, Checkov, ESLint security.
+- Additional ticket adapters: GitLab Issues, Freshdesk.
+- Additional alert/SIEM adapters: Teams, Splunk HEC, Microsoft Sentinel, Prometheus Pushgateway.
+- Additional report adapter: Grafana dashboard annotation sync.
 
 ## Persistence Model
 
@@ -28,6 +34,25 @@
 - Discover assets and normalized scan findings are persisted to `assets` and `findings_normalized`.
 - Respond/Report/Comply/Learn stage artifacts are persisted to dedicated record tables, with chained audit events.
 - Set `MIGRATE_ON_START=true` to auto-run SQL migrations at API/worker/scheduler startup.
+
+## Production Hardening
+
+- File-backed secrets are supported through `*_FILE` environment variables (for Docker/Kubernetes secret mounts).
+- Startup checks can validate credentials, CLI binaries, and live endpoint reachability:
+  - `VALIDATE_CREDENTIALS_ON_START=true`
+  - `VALIDATE_LIVE_ENDPOINTS=true`
+  - `STRICT_STARTUP_VALIDATION=true` (fail fast)
+- Health/readiness and optional metrics endpoints:
+  - `GET /health`
+  - `GET /ready`
+  - `GET /metrics` when `ENABLE_METRICS_ENDPOINT=true`
+
+## Smoke Runs
+
+- Staging: `npm run smoke:staging`
+- Production-strict: `npm run smoke:prod`
+- Optional scope overrides:
+  - `SMOKE_TARGETS`, `SMOKE_DOMAINS`, `SMOKE_URLS`, `SMOKE_REPOS`, `SMOKE_IMAGES`
 
 ## Runtime Roles
 

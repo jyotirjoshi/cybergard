@@ -1,5 +1,5 @@
 type TicketPriority = "P1" | "P2" | "P3" | "P4";
-type ProviderName = "jira" | "github";
+type ProviderName = "jira" | "github" | "gitlab" | "freshdesk";
 
 type TicketCandidate = {
   id?: string;
@@ -31,6 +31,8 @@ type TicketAdapter = {
 type TicketServiceDeps = {
   jira?: TicketAdapter;
   github?: TicketAdapter;
+  gitlab?: TicketAdapter;
+  freshdesk?: TicketAdapter;
   providerOrder?: ProviderName[];
   fallbackToStub?: boolean;
 };
@@ -49,7 +51,7 @@ function normalizePriority(value: string | undefined): TicketPriority | null {
 }
 
 function resolveProviders(deps: TicketServiceDeps): Array<{ name: ProviderName; adapter: TicketAdapter }> {
-  const ordered = deps.providerOrder ?? ["jira", "github"];
+  const ordered = deps.providerOrder ?? ["jira", "github", "gitlab", "freshdesk"];
   const providers: Array<{ name: ProviderName; adapter: TicketAdapter }> = [];
 
   for (const name of ordered) {
@@ -58,6 +60,12 @@ function resolveProviders(deps: TicketServiceDeps): Array<{ name: ProviderName; 
     }
     if (name === "github" && deps.github) {
       providers.push({ name, adapter: deps.github });
+    }
+    if (name === "gitlab" && deps.gitlab) {
+      providers.push({ name, adapter: deps.gitlab });
+    }
+    if (name === "freshdesk" && deps.freshdesk) {
+      providers.push({ name, adapter: deps.freshdesk });
     }
   }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { runOrchestratorWithStatus } from "../../../src/infra/queue/orchestrator";
 import { makeRespondService } from "../../../src/stages/respond/respond.service";
 
 describe("respond policy gate", () => {
@@ -26,5 +27,27 @@ describe("respond policy gate", () => {
 
     expect(out.requires_manual).toHaveLength(0);
     expect(out.actions_taken).toEqual([{ target: "1.1.1.1", action: "blocked" }]);
+  });
+
+  it("records incident on respond failure and continues compliance path", async () => {
+    const seen: string[] = [];
+    const status = await runOrchestratorWithStatus(
+      {
+        runStage: async (_runId, stage) => {
+          seen.push(stage);
+          if (stage === "respond") {
+            throw new Error("respond unavailable");
+          }
+          return {} as any;
+        },
+      },
+      "run-failure-policy",
+    );
+
+    expect(status.incidentStages).toEqual(["respond"]);
+    expect(seen).toContain("report");
+    expect(seen).toContain("comply");
+    expect(seen).toContain("learn");
+    expect(seen[seen.length - 1]).toBe("learn");
   });
 });

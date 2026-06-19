@@ -42,4 +42,23 @@ describe("ticket service", () => {
     expect(out.ticket_failures).toHaveLength(1);
     expect(out.ticket_failures[0]?.provider).toBe("jira");
   });
+
+  it("supports gitlab provider when configured", async () => {
+    const service = makeTicketService({
+      gitlab: {
+        createIssue: async () => ({ provider: "gitlab", key: "77", url: "https://gitlab.com/acme/project/-/issues/77" }),
+      },
+      fallbackToStub: false,
+      providerOrder: ["gitlab"],
+    });
+
+    const out = await service.runTicketStage({
+      priority_queue: [{ id: "finding-gitlab", priority: "P1" }],
+    });
+
+    expect(out.created_tickets).toHaveLength(1);
+    expect(out.created_tickets[0]?.provider).toBe("gitlab");
+    expect(out.created_tickets[0]?.key).toBe("77");
+    expect(out.ticket_failures).toHaveLength(0);
+  });
 });

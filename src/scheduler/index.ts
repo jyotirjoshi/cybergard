@@ -2,6 +2,7 @@ import { loadEnv } from "../config/env.js";
 import { makePgPool } from "../infra/db/client.js";
 import { runMigrations } from "../infra/db/migrate.js";
 import { makeQueues } from "../infra/queue/queues.js";
+import { renderStartupValidationSummary, runStartupValidation } from "../security/startup-validation.js";
 
 type RepeatableQueue = {
   add: (name: string, data: unknown, options?: any) => Promise<unknown>;
@@ -23,6 +24,11 @@ export async function registerSchedules(queue: RepeatableQueue): Promise<void> {
 
 async function main() {
   const env = loadEnv(process.env);
+  const startupValidation = await runStartupValidation(env, { role: "scheduler" });
+  if (startupValidation.checks.length > 0) {
+    console.log(renderStartupValidationSummary(startupValidation));
+  }
+
   if (env.migrateOnStart) {
     const migrationPool = makePgPool(env);
     try {

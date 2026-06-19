@@ -16,6 +16,7 @@ import { makeStageRunRepo } from "../infra/db/repositories/stage-run.repo.js";
 import { makeQueueConnection, makeQueues, PIPELINE_QUEUE, PIPELINE_RUN_JOB_NAME } from "../infra/queue/queues.js";
 import { makeRunPersistence } from "../runtime/persistence.js";
 import type { PipelineRunSeed } from "../runtime/stage-handlers.js";
+import { renderStartupValidationSummary, runStartupValidation } from "../security/startup-validation.js";
 import { makePipelineStageRunner } from "./stage.worker.js";
 
 type PipelineRunJobData = {
@@ -53,6 +54,11 @@ function toRunSeed(data: PipelineRunJobData): PipelineRunSeed {
 
 async function main() {
   const env = loadEnv(process.env);
+  const startupValidation = await runStartupValidation(env, { role: "worker" });
+  if (startupValidation.checks.length > 0) {
+    console.log(renderStartupValidationSummary(startupValidation));
+  }
+
   if (env.migrateOnStart) {
     const migrationPool = makePgPool(env);
     try {

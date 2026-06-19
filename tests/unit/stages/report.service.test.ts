@@ -22,4 +22,30 @@ describe("report service", () => {
     expect(out.pdf_artifacts).toEqual(["artifact://reports/report-42.pdf"]);
     expect(out.dashboard_payload).toEqual({ findingCount: 7 });
   });
+
+  it("publishes dashboard payload via grafana-compatible adapter", async () => {
+    const service = makeReportService({
+      dashboardPublisher: {
+        publishDashboard: async () => ({
+          provider: "grafana",
+          url: "https://grafana.example.com/d/security-overview",
+          reference: "ann-44",
+        }),
+      },
+    });
+
+    const out = await service.runReportStage({
+      runId: "run-99",
+      findings: [{ id: "f-1" }, { id: "f-2" }],
+    });
+
+    expect(out.dashboard_payload).toEqual({
+      findingCount: 2,
+      dashboard_sync: {
+        provider: "grafana",
+        url: "https://grafana.example.com/d/security-overview",
+        reference: "ann-44",
+      },
+    });
+  });
 });

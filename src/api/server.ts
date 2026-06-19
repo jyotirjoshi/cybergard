@@ -2,11 +2,13 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEnv, type AppEnv } from "../config/env.js";
+import { renderStartupValidationSummary, runStartupValidation } from "../security/startup-validation.js";
 import { makePgPool } from "../infra/db/client.js";
 import { runMigrations } from "../infra/db/migrate.js";
 import { makePipelineRunRepo } from "../infra/db/repositories/pipeline-run.repo.js";
 import { enqueuePipelineRun } from "../infra/queue/orchestrator.js";
 import { registerHealthRoute } from "./routes/health.route.js";
+import { registerMetricsRoute } from "./routes/metrics.route.js";
 import { registerRunsRoute } from "./routes/runs.route.js";
 import { registerWebhooksRoute } from "./routes/webhooks.route.js";
 
@@ -15,10 +17,23 @@ export type ApiDeps = {
   getRun: (runId: string) => Promise<{ id: string; status: string } | null>;
 };
 
-export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
-  const app = Fastify();
+type BuildServerOptions = {
+  enableMetricsEndpoint?: boolean;
+  startupChecks?: Array<{ name: string; ok: boolean; detail?: string }>;
+};
 
-  await registerHealthRoute(app);
+export async function buildServer(deps: ApiDeps, options: BuildServerOptions = {}): Promise<FastifyInstance> {
+  const app = Fastify();
+  const startupChecks = options.startupChecks ?? [];
+
+  await registerHealthRoute(app, {
+    checkHealth: async () => startupChecks,
+  });
+  if (options.enableMetricsEndpoint) {
+    await registerMetricsRoute(app, {
+      collectHealthGauges: async () => startupChecks.map((check) => ({ name: check.name, ok: check.ok })),
+    });
+  }
   await registerRunsRoute(app, deps);
   await registerWebhooksRoute(app);
 
@@ -66,6 +81,11 @@ export function makeRuntimeApiDeps(env: AppEnv): ApiDeps {
 
 async function main() {
   const env = loadEnv(process.env);
+  const startupValidation = await runStartupValidation(env, { role: "api" });
+  if (startupValidation.checks.length > 0) {
+    console.log(renderStartupValidationSummary(startupValidation));
+  }
+
   if (env.migrateOnStart) {
     const migrationPool = makePgPool(env);
     try {
@@ -78,7 +98,14 @@ async function main() {
     }
   }
 
-  const app = await buildServer(makeRuntimeApiDeps(env));
+  const app = await buildServer(makeRuntimeApiDeps(env), {
+    enableMetricsEndpoint: env.enableMetricsEndpoint,
+    startupChecks: startupValidation.checks.map((check) => ({
+      name: `${check.kind}:${check.name}`,
+      ok: check.severity !== "error",
+      detail: check.detail,
+    })),
+  });
   const host = process.env.API_HOST ?? "0.0.0.0";
   const port = Number(process.env.API_PORT ?? 3000);
   await app.listen({ host, port });
