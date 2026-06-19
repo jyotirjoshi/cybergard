@@ -9,7 +9,8 @@
     "test:watch": "vitest",
     "dev:api": "tsx src/api/server.ts",
     "dev:worker": "tsx src/workers/orchestrator.worker.ts",
-    "dev:scheduler": "tsx src/scheduler/index.ts"
+    "dev:scheduler": "tsx src/scheduler/index.ts",
+    "dev:migrate": "tsx src/infra/db/migrate.ts"
   },
   "dependencies": {
     "bullmq": "^5.56.0",

@@ -1,4 +1,6 @@
 import { loadEnv } from "../config/env.js";
+import { makePgPool } from "../infra/db/client.js";
+import { runMigrations } from "../infra/db/migrate.js";
 import { makeQueues } from "../infra/queue/queues.js";
 
 type RepeatableQueue = {
@@ -21,6 +23,17 @@ export async function registerSchedules(queue: RepeatableQueue): Promise<void> {
 
 async function main() {
   const env = loadEnv(process.env);
+  if (env.migrateOnStart) {
+    const migrationPool = makePgPool(env);
+    try {
+      const migrationResult = await runMigrations(migrationPool as any);
+      console.log(
+        `scheduler migrations: applied=${migrationResult.applied.length} skipped=${migrationResult.skipped.length}`,
+      );
+    } finally {
+      await migrationPool.end();
+    }
+  }
   const queues = makeQueues(env.redisUrl);
   await registerSchedules(queues.pipelineQueue);
 }

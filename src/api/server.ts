@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEnv, type AppEnv } from "../config/env.js";
 import { makePgPool } from "../infra/db/client.js";
+import { runMigrations } from "../infra/db/migrate.js";
 import { makePipelineRunRepo } from "../infra/db/repositories/pipeline-run.repo.js";
 import { enqueuePipelineRun } from "../infra/queue/orchestrator.js";
 import { registerHealthRoute } from "./routes/health.route.js";
@@ -65,6 +66,18 @@ export function makeRuntimeApiDeps(env: AppEnv): ApiDeps {
 
 async function main() {
   const env = loadEnv(process.env);
+  if (env.migrateOnStart) {
+    const migrationPool = makePgPool(env);
+    try {
+      const migrationResult = await runMigrations(migrationPool as any);
+      console.log(
+        `api-server migrations: applied=${migrationResult.applied.length} skipped=${migrationResult.skipped.length}`,
+      );
+    } finally {
+      await migrationPool.end();
+    }
+  }
+
   const app = await buildServer(makeRuntimeApiDeps(env));
   const host = process.env.API_HOST ?? "0.0.0.0";
   const port = Number(process.env.API_PORT ?? 3000);

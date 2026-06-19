@@ -24,6 +24,7 @@ describe("loadEnv", () => {
     expect(env.nvdApiKey).toBe("nvd-key");
     expect(env.autoBlockEnabled).toBe(true);
     expect(env.enableScanZap).toBe(true);
+    expect(env.migrateOnStart).toBe(false);
   });
 
   it("defaults NODE_ENV to development when missing", () => {
@@ -34,6 +35,7 @@ describe("loadEnv", () => {
 
     expect(env.nodeEnv).toBe("development");
     expect(env.autoBlockEnabled).toBe(false);
+    expect(env.migrateOnStart).toBe(false);
     expect(env.consentIntrusiveScan).toBe(false);
     expect(env.enableDiscoverNmap).toBe(false);
     expect(env.enableDiscoverSubfinder).toBe(false);
@@ -58,9 +60,11 @@ describe("loadEnv", () => {
       ENABLE_SCAN_NUCLEI: "false",
       ENABLE_SCAN_TRIVY: "0",
       ENABLE_SCAN_SEMGREP: "TRUE",
+      MIGRATE_ON_START: "yes",
     });
 
     expect(env.autoBlockEnabled).toBe(true);
+    expect(env.migrateOnStart).toBe(true);
     expect(env.consentIntrusiveScan).toBe(true);
     expect(env.enableDiscoverNmap).toBe(true);
     expect(env.enableDiscoverSubfinder).toBe(true);

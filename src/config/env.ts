@@ -76,6 +76,7 @@ const schema = z.object({
   TRAINING_PIPELINE_ENDPOINT: z.string().min(1).optional(),
   TRAINING_PIPELINE_AUTH_TOKEN: z.string().min(1).optional(),
 
+  MIGRATE_ON_START: booleanFlag,
   AUTO_BLOCK_ENABLED: booleanFlag,
   CONSENT_INTRUSIVE_SCAN: booleanFlag,
 
@@ -152,6 +153,7 @@ export type AppEnv = {
   trainingPipelineEndpoint?: string;
   trainingPipelineAuthToken?: string;
 
+  migrateOnStart: boolean;
   autoBlockEnabled: boolean;
   consentIntrusiveScan: boolean;
 
@@ -231,6 +233,7 @@ export function loadEnv(raw: NodeJS.ProcessEnv): AppEnv {
     trainingPipelineEndpoint: parsed.TRAINING_PIPELINE_ENDPOINT,
     trainingPipelineAuthToken: parsed.TRAINING_PIPELINE_AUTH_TOKEN,
 
+    migrateOnStart: parsed.MIGRATE_ON_START,
     autoBlockEnabled: parsed.AUTO_BLOCK_ENABLED,
     consentIntrusiveScan: parsed.CONSENT_INTRUSIVE_SCAN,
 

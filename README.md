@@ -9,6 +9,7 @@
 5. Start API: `npm run dev:api`.
 6. Start worker: `npm run dev:worker`.
 7. Start scheduler: `npm run dev:scheduler`.
+8. Run migrations manually when needed: `npm run dev:migrate`.
 
 ## Pipeline Coverage
 
@@ -26,6 +27,7 @@
 - Worker execution now persists run status, per-stage lifecycle, and stage outputs into Postgres.
 - Discover assets and normalized scan findings are persisted to `assets` and `findings_normalized`.
 - Respond/Report/Comply/Learn stage artifacts are persisted to dedicated record tables, with chained audit events.
+- Set `MIGRATE_ON_START=true` to auto-run SQL migrations at API/worker/scheduler startup.
 
 ## Runtime Roles
 

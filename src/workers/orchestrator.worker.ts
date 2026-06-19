@@ -2,6 +2,7 @@ import { Worker, type Job } from "bullmq";
 import { loadEnv } from "../config/env.js";
 import { runOrchestratorWithStatus } from "../infra/queue/orchestrator.js";
 import { makePgPool } from "../infra/db/client.js";
+import { runMigrations } from "../infra/db/migrate.js";
 import { makeAssetRepo } from "../infra/db/repositories/asset.repo.js";
 import { makeAuditRepo } from "../infra/db/repositories/audit.repo.js";
 import { makeComplianceRepo } from "../infra/db/repositories/compliance.repo.js";
@@ -52,6 +53,18 @@ function toRunSeed(data: PipelineRunJobData): PipelineRunSeed {
 
 async function main() {
   const env = loadEnv(process.env);
+  if (env.migrateOnStart) {
+    const migrationPool = makePgPool(env);
+    try {
+      const migrationResult = await runMigrations(migrationPool as any);
+      console.log(
+        `orchestrator-worker migrations: applied=${migrationResult.applied.length} skipped=${migrationResult.skipped.length}`,
+      );
+    } finally {
+      await migrationPool.end();
+    }
+  }
+
   const queues = makeQueues(env.redisUrl);
   const stageRunner = makePipelineStageRunner(env);
   const pool = makePgPool(env);
