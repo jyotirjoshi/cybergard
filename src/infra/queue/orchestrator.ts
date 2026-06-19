@@ -3,10 +3,11 @@ import type { StageName } from "../../domain/stages.js";
 import { createHash } from "node:crypto";
 import {
   buildRunIdempotencyKey,
+  makeIdempotencyLock,
   type PipelineRunIdentity,
   type PipelineRunIdempotencyLock,
 } from "./idempotency-lock.js";
-import { PIPELINE_RUN_JOB_NAME, type PipelineQueue } from "./queues.js";
+import { makeQueues, PIPELINE_RUN_JOB_NAME, type PipelineQueue } from "./queues.js";
 
 const ORDER: StageName[] = [
   "discover",
@@ -63,6 +64,7 @@ export type OrchestratorRunStatus = {
 
 const DEGRADE_STAGES = new Set<StageName>(["discover", "recon", "scan"]);
 const ESCALATION_RETRY_STAGES = new Set<StageName>(["ticket", "alert"]);
+let cachedDefaultEnqueueDependencies: EnqueueDependencies | null = null;
 
 function makeDeterministicRunId(identity: PipelineRunIdentity): string {
   const idempotencyKey = buildRunIdempotencyKey(identity);
@@ -70,7 +72,27 @@ function makeDeterministicRunId(identity: PipelineRunIdentity): string {
   return `run_${digest.slice(0, 24)}`;
 }
 
-export async function enqueuePipelineRun(
+function getDefaultEnqueueDependencies(): EnqueueDependencies {
+  if (cachedDefaultEnqueueDependencies) {
+    return cachedDefaultEnqueueDependencies;
+  }
+
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) {
+    throw new Error("REDIS_URL is required to enqueue pipeline runs without explicit dependencies");
+  }
+
+  const { pipelineQueue } = makeQueues(redisUrl);
+  const idempotencyLock = makeIdempotencyLock(redisUrl);
+  cachedDefaultEnqueueDependencies = { pipelineQueue, idempotencyLock };
+  return cachedDefaultEnqueueDependencies;
+}
+
+export async function enqueuePipelineRun(input: EnqueueInput): Promise<{ runId: string }> {
+  return enqueuePipelineRunWithDeps(input, getDefaultEnqueueDependencies());
+}
+
+export async function enqueuePipelineRunWithDeps(
   input: EnqueueInput,
   deps: EnqueueDependencies,
 ): Promise<{ runId: string }> {
@@ -93,7 +115,14 @@ export async function enqueuePipelineRun(
   return { runId };
 }
 
-export async function runOrchestrator(ctx: OrchestratorContext, runId: string): Promise<OrchestratorRunStatus> {
+export async function runOrchestrator(ctx: OrchestratorContext, runId: string): Promise<void> {
+  await runOrchestratorWithStatus(ctx, runId);
+}
+
+export async function runOrchestratorWithStatus(
+  ctx: OrchestratorContext,
+  runId: string,
+): Promise<OrchestratorRunStatus> {
   const status: OrchestratorRunStatus = {
     degraded: false,
     manualReview: false,

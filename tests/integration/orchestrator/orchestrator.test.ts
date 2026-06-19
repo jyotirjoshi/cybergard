@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { makePipelineRunRepo } from "../../../src/infra/db/repositories/pipeline-run.repo";
 import { makeFindingRepo } from "../../../src/infra/db/repositories/finding.repo";
 import { buildRunIdempotencyKey } from "../../../src/infra/queue/idempotency-lock";
-import { enqueuePipelineRun, getNextStage, runOrchestrator } from "../../../src/infra/queue/orchestrator";
+import {
+  enqueuePipelineRunWithDeps,
+  getNextStage,
+  runOrchestrator,
+  runOrchestratorWithStatus,
+} from "../../../src/infra/queue/orchestrator";
 
 describe("pipeline run repository", () => {
   it("creates a run with queued status", async () => {
@@ -115,8 +120,8 @@ describe("enqueue pipeline run", () => {
       scheduleWindow: "2026-06-18T00:00:00Z",
     };
 
-    const first = await enqueuePipelineRun(input, { pipelineQueue, idempotencyLock });
-    const second = await enqueuePipelineRun(input, { pipelineQueue, idempotencyLock });
+    const first = await enqueuePipelineRunWithDeps(input, { pipelineQueue, idempotencyLock });
+    const second = await enqueuePipelineRunWithDeps(input, { pipelineQueue, idempotencyLock });
 
     expect(first.runId).toBe(second.runId);
     expect(calls).toHaveLength(1);
@@ -148,7 +153,7 @@ describe("enqueue pipeline run", () => {
       scheduleWindow: "2026-06-18T00:00:00Z",
     };
 
-    const result = await enqueuePipelineRun(input, { pipelineQueue, idempotencyLock });
+    const result = await enqueuePipelineRunWithDeps(input, { pipelineQueue, idempotencyLock });
 
     expect(result.runId).toBeTruthy();
     expect(addCalls).toHaveLength(0);
@@ -181,7 +186,7 @@ describe("enqueue pipeline run", () => {
       },
     };
 
-    await enqueuePipelineRun(input, { pipelineQueue, idempotencyLock });
+    await enqueuePipelineRunWithDeps(input, { pipelineQueue, idempotencyLock });
 
     expect(callOrder).toEqual(["acquire", "add"]);
   });
@@ -213,7 +218,9 @@ describe("enqueue pipeline run", () => {
       },
     };
 
-    await expect(enqueuePipelineRun(input, { pipelineQueue, idempotencyLock })).rejects.toThrow("queue add failed");
+    await expect(enqueuePipelineRunWithDeps(input, { pipelineQueue, idempotencyLock })).rejects.toThrow(
+      "queue add failed",
+    );
 
     expect(callOrder).toEqual(["acquire", "add", "release"]);
   });
@@ -222,7 +229,7 @@ describe("enqueue pipeline run", () => {
 describe("orchestrator failure policy", () => {
   it("marks degraded and manual review when discover/recon/scan fails", async () => {
     const degraded: string[] = [];
-    const result = await runOrchestrator(
+    const result = await runOrchestratorWithStatus(
       {
         runStage: async (_runId, stage) => {
           if (stage === "discover") throw new Error("discover failed");
@@ -242,7 +249,7 @@ describe("orchestrator failure policy", () => {
     const attempts: Record<string, number> = { ticket: 0, alert: 0 };
     const escalations: string[] = [];
 
-    const result = await runOrchestrator(
+    const result = await runOrchestratorWithStatus(
       {
         runStage: async (_runId, stage) => {
           if (stage === "ticket") {
@@ -269,7 +276,7 @@ describe("orchestrator failure policy", () => {
   it("records escalation events even when escalation hook is not provided", async () => {
     const attempts: Record<string, number> = { ticket: 0, alert: 0 };
 
-    const result = await runOrchestrator(
+    const result = await runOrchestratorWithStatus(
       {
         runStage: async (_runId, stage) => {
           if (stage === "ticket") {
@@ -297,7 +304,7 @@ describe("orchestrator failure policy", () => {
   it("continues to retry escalated stage when escalation hook throws", async () => {
     let ticketAttempts = 0;
 
-    const result = await runOrchestrator(
+    const result = await runOrchestratorWithStatus(
       {
         runStage: async (_runId, stage) => {
           if (stage === "ticket") {
@@ -320,7 +327,7 @@ describe("orchestrator failure policy", () => {
   it("triggers incident hook when respond fails", async () => {
     const incidents: string[] = [];
 
-    const result = await runOrchestrator(
+    const result = await runOrchestratorWithStatus(
       {
         runStage: async (_runId, stage) => {
           if (stage === "respond") throw new Error("respond failed");
@@ -336,7 +343,7 @@ describe("orchestrator failure policy", () => {
   });
 
   it("records incident details when respond fails even without incident hook", async () => {
-    const result = await runOrchestrator(
+    const result = await runOrchestratorWithStatus(
       {
         runStage: async (_runId, stage) => {
           if (stage === "respond") throw new Error("respond failed");
@@ -351,5 +358,21 @@ describe("orchestrator failure policy", () => {
     expect(result.incidentEvents[0]?.runId).toBe("run-5");
     expect(result.incidentEvents[0]?.stage).toBe("respond");
     expect(result.incidentEvents[0]?.error).toBeInstanceOf(Error);
+  });
+
+  it("exposes task contract runOrchestrator(ctx, runId) => Promise<void>", async () => {
+    const observed: string[] = [];
+    const result = await runOrchestrator(
+      {
+        runStage: async (_runId, stage) => {
+          observed.push(stage);
+          return {} as any;
+        },
+      },
+      "run-contract",
+    );
+
+    expect(result).toBeUndefined();
+    expect(observed[0]).toBe("discover");
   });
 });
