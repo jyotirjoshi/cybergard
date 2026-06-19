@@ -36,6 +36,7 @@ export type EnqueueDependencies = {
 type DegradedStage = "discover" | "recon" | "scan";
 type EscalationStage = "ticket" | "alert";
 type IncidentStage = "respond";
+type EscalationEvent = { runId: string; stage: EscalationStage; error: unknown };
 
 export type OrchestratorContext = {
   runStage: <S extends StageName>(runId: string, stage: S) => Promise<StageOutputMap[S]>;
@@ -48,6 +49,7 @@ export type OrchestratorRunStatus = {
   degraded: boolean;
   manualReview: boolean;
   escalatedStages: EscalationStage[];
+  escalationEvents: EscalationEvent[];
   incidentStages: IncidentStage[];
 };
 
@@ -74,6 +76,7 @@ export async function runOrchestrator(ctx: OrchestratorContext, runId: string): 
     degraded: false,
     manualReview: false,
     escalatedStages: [],
+    escalationEvents: [],
     incidentStages: [],
   };
 
@@ -93,8 +96,10 @@ export async function runOrchestrator(ctx: OrchestratorContext, runId: string): 
       try {
         await ctx.runStage(runId, stage);
       } catch (error) {
-        status.escalatedStages.push(stage as EscalationStage);
-        await ctx.onEscalation?.({ runId, stage: stage as EscalationStage, error });
+        const escalationEvent: EscalationEvent = { runId, stage: stage as EscalationStage, error };
+        status.escalatedStages.push(escalationEvent.stage);
+        status.escalationEvents.push(escalationEvent);
+        await ctx.onEscalation?.(escalationEvent);
         try {
           await ctx.runStage(runId, stage);
         } catch {

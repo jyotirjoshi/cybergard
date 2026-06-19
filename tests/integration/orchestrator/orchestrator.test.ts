@@ -151,6 +151,34 @@ describe("orchestrator failure policy", () => {
     expect(result.escalatedStages).toEqual(["ticket", "alert"]);
   });
 
+  it("records escalation events even when escalation hook is not provided", async () => {
+    const attempts: Record<string, number> = { ticket: 0, alert: 0 };
+
+    const result = await runOrchestrator(
+      {
+        runStage: async (_runId, stage) => {
+          if (stage === "ticket") {
+            attempts.ticket += 1;
+            if (attempts.ticket === 1) throw new Error("ticket failed");
+          }
+          if (stage === "alert") {
+            attempts.alert += 1;
+            if (attempts.alert === 1) throw new Error("alert failed");
+          }
+          return {} as any;
+        },
+      },
+      "run-4",
+    );
+
+    expect(result.escalatedStages).toEqual(["ticket", "alert"]);
+    expect(result.escalationEvents).toHaveLength(2);
+    expect(result.escalationEvents.map((event) => event.runId)).toEqual(["run-4", "run-4"]);
+    expect(result.escalationEvents.map((event) => event.stage)).toEqual(["ticket", "alert"]);
+    expect(result.escalationEvents[0]?.error).toBeInstanceOf(Error);
+    expect(result.escalationEvents[1]?.error).toBeInstanceOf(Error);
+  });
+
   it("triggers incident hook when respond fails", async () => {
     const incidents: string[] = [];
 
