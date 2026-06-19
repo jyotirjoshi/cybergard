@@ -85,8 +85,9 @@ export async function enqueuePipelineRun(
 
   try {
     await deps.pipelineQueue.add(PIPELINE_RUN_JOB_NAME, { ...input, runId }, { jobId: runId });
-  } finally {
+  } catch (error) {
     await deps.idempotencyLock.release(idempotencyKey);
+    throw error;
   }
 
   return { runId };

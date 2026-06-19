@@ -89,7 +89,7 @@ describe("enqueue pipeline run", () => {
     expect(key).toBe("tenant-a+scope-a+2026-06-18T00:00:00Z");
   });
 
-  it("derives deterministic run ids and enqueues via provided queue", async () => {
+  it("derives deterministic run ids and enqueues once for repeated same input", async () => {
     const calls: Array<{ name: string; payload: unknown; options: unknown }> = [];
     const acquires: Array<{ key: string; ttlMs: number }> = [];
     const releases: string[] = [];
@@ -102,7 +102,7 @@ describe("enqueue pipeline run", () => {
     const idempotencyLock = {
       acquire: async (key: string, ttlMs: number) => {
         acquires.push({ key, ttlMs });
-        return true;
+        return acquires.length === 1;
       },
       release: async (key: string) => {
         releases.push(key);
@@ -119,7 +119,7 @@ describe("enqueue pipeline run", () => {
     const second = await enqueuePipelineRun(input, { pipelineQueue, idempotencyLock });
 
     expect(first.runId).toBe(second.runId);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
     expect(calls[0]?.name).toBe("pipeline.run");
     expect(calls[0]?.payload).toEqual({ ...input, runId: first.runId });
     expect(calls[0]?.options).toEqual({ jobId: first.runId });
@@ -127,7 +127,7 @@ describe("enqueue pipeline run", () => {
       { key: buildRunIdempotencyKey(input), ttlMs: 30_000 },
       { key: buildRunIdempotencyKey(input), ttlMs: 30_000 },
     ]);
-    expect(releases).toEqual([buildRunIdempotencyKey(input), buildRunIdempotencyKey(input)]);
+    expect(releases).toEqual([]);
   });
 
   it("returns deterministic runId and skips queue add when lock is not acquired", async () => {
@@ -154,7 +154,7 @@ describe("enqueue pipeline run", () => {
     expect(addCalls).toHaveLength(0);
   });
 
-  it("acquires lock, enqueues, then releases lock", async () => {
+  it("acquires lock and enqueues without releasing lock on success", async () => {
     const callOrder: string[] = [];
     const input = {
       tenantId: "tenant-a",
@@ -182,6 +182,38 @@ describe("enqueue pipeline run", () => {
     };
 
     await enqueuePipelineRun(input, { pipelineQueue, idempotencyLock });
+
+    expect(callOrder).toEqual(["acquire", "add"]);
+  });
+
+  it("releases lock when enqueue fails so retry path can recover", async () => {
+    const callOrder: string[] = [];
+    const input = {
+      tenantId: "tenant-a",
+      scopeHash: "scope-a",
+      scheduleWindow: "2026-06-18T00:00:00Z",
+    };
+    const idempotencyKey = buildRunIdempotencyKey(input);
+    const pipelineQueue = {
+      add: async () => {
+        callOrder.push("add");
+        throw new Error("queue add failed");
+      },
+    };
+    const idempotencyLock = {
+      acquire: async (key: string, ttlMs: number) => {
+        expect(key).toBe(idempotencyKey);
+        expect(ttlMs).toBe(30_000);
+        callOrder.push("acquire");
+        return true;
+      },
+      release: async (key: string) => {
+        expect(key).toBe(idempotencyKey);
+        callOrder.push("release");
+      },
+    };
+
+    await expect(enqueuePipelineRun(input, { pipelineQueue, idempotencyLock })).rejects.toThrow("queue add failed");
 
     expect(callOrder).toEqual(["acquire", "add", "release"]);
   });
